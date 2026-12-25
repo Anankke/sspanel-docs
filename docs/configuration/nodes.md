@@ -199,7 +199,7 @@ openssl rand -base64 32  # 用于 aes-256-gcm
 
 #### WebSocket 配置
 
-当 `network` 为 `ws` 时，各订阅格式都读取顶层的 `path`，Clash、sing-box 和 V2Ray 订阅还把 `host` 作为 WebSocket 的 Host 头。Clash 订阅另外读取 `ws-opts` 或 `ws_opts`，里面写了的键优先，没写的 `path` 和 Host 头用顶层的值补上：
+当 `network` 为 `ws` 时，写顶层的 `path`，`host` 同时作为 WebSocket 的 Host 头；也可以照 Clash 的格式写 `ws-opts` 或 `ws_opts`。写一种就够，各订阅格式和节点后端拿到的一样，`httpupgrade` 也这样写：
 
 ```json
 {
@@ -211,7 +211,7 @@ openssl rand -base64 32  # 用于 aes-256-gcm
 ```
 
 :::info 注意
-`ws-opts`、`h2-opts`、`grpc-opts` 只会写入 Clash 订阅，请按 Clash 的格式填写。
+两种都写、又写得不一样时，路径和 gRPC 服务名在 Clash 系订阅里用 `ws-opts`、`grpc-opts` 的，其他订阅格式和节点后端用顶层的；Host 头都用 `ws-opts` 里的。`h2-opts` 只会写入 Clash 订阅。
 :::
 
 #### HTTP/2 配置
@@ -232,7 +232,7 @@ openssl rand -base64 32  # 用于 aes-256-gcm
 
 #### gRPC 配置
 
-当 `network` 为 `grpc` 时，各订阅格式都读取顶层的 `servicename` 作为 gRPC 服务名。Clash 订阅另外读取 `grpc-opts` 或 `grpc_opts`，里面写了 `grpc-service-name` 时用它：
+当 `network` 为 `grpc` 时，写顶层的 `servicename` 作为 gRPC 服务名，或者照 Clash 的格式写 `grpc-opts`、`grpc_opts` 里的 `grpc-service-name`，写一种就够：
 
 ```json
 {
@@ -261,34 +261,25 @@ openssl rand -base64 32  # 用于 aes-256-gcm
 
 #### Trojan WebSocket 配置
 
-当 `network` 为 `ws` 时，`ws-opts` 供 Clash 订阅使用，`path` 供其他订阅格式使用：
+当 `network` 为 `ws` 或 `httpupgrade` 时，写法和 VMess 相同，`path` 和 `ws-opts` 写一种就够：
 
 ```json
 {
   "network": "ws",
-  "host": "cdn.example.com",
-  "path": "/trojan",
-  "ws-opts": {
-    "path": "/trojan",
-    "headers": {
-      "Host": "cdn.example.com"
-    }
-  }
+  "host": "cdn.example.com",  // SNI 和 Host 头
+  "path": "/trojan"
 }
 ```
 
 #### Trojan gRPC 配置
 
-当 `network` 为 `grpc` 时，`grpc-opts` 供 Clash 订阅使用，`servicename` 供其他订阅格式使用：
+当 `network` 为 `grpc` 时，`servicename` 和 `grpc-opts` 写一种就够：
 
 ```json
 {
   "network": "grpc",
   "host": "cdn.example.com",
-  "servicename": "trojan-grpc",
-  "grpc-opts": {
-    "grpc-service-name": "trojan-grpc"
-  }
+  "servicename": "trojan-grpc"
 }
 ```
 
@@ -451,7 +442,7 @@ $_ENV['muKey'] = 'ChangeToRandomString';
 
 :::tip 配置格式
 - SSPanel-UIM 支持下划线和连字符两种格式：`ws_opts` 和 `ws-opts`
-- `ws-opts`、`h2-opts`、`http-opts`、`grpc-opts` 只写入 Clash 订阅；VMess 节点的 `ws-opts`、`grpc-opts` 缺的键由顶层的 `path`、`host`、`servicename` 补上，其他订阅格式只读取这些顶层字段
+- `ws-opts`、`grpc-opts` 和顶层的 `path`、`host`、`servicename` 写一种就够；`h2-opts`、`http-opts` 只写入 Clash 订阅
 - 旧版格式（如 `header.type`）仍然兼容
 :::
 
