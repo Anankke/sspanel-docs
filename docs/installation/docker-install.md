@@ -48,20 +48,34 @@ docker compose up -d
 
 固定版本时，修改 `.env` 中的 `SSPANEL_VERSION` 后执行 `docker compose up -d`。
 
-每次 `docker compose up` 时 `init` 用新镜像运行一次迁移。
+换成另一个版本的镜像后第一次 `docker compose up` 时，`init` 先把数据库、`.config.php` 和 `appprofile.php` 备份到 `/data/sspanel/backups`，再运行迁移。备份失败时 `init` 停下，数据库不动。
 
 迁移失败时 `docker compose up -d` 报错，`web` 与 `cron` 保持停止，站点无法访问，直到问题解决。
 
 失败原因用 `docker compose logs init` 查看。
 
-升级前先备份：
+## 备份与恢复
+
+随时可以手动备份。备份不会自动删除，请定期拷到别的机器并清理旧的：
 
 ```bash
-docker compose exec mariadb sh -c 'mariadb-dump -usspanel -p"$MARIADB_PASSWORD" sspanel' > sspanel-$(date +%F).sql
-docker run --rm -v "$(basename "$PWD")_data:/data" -v "$PWD:/backup" alpine tar czf /backup/data-$(date +%F).tgz -C /data .
+docker compose exec web php xcat Backup
+docker compose cp web:/data/sspanel/backups .
 ```
 
-迁移运行后不支持换回旧版本镜像。
+恢复会把数据库和两个配置文件换成备份里的，备份之后的订单、用户和设置都会丢失：
+
+```bash
+docker compose stop web cron
+docker compose run --rm init php xcat Restore storage/backups/文件名.zip
+docker compose up -d
+```
+
+迁移运行后不能直接换回旧版本镜像。要退回旧版本，先照上面恢复升级前的备份，在 `docker compose up -d` 之前把 `.env` 里的 `SSPANEL_VERSION` 改回旧版本。
+
+## 其他设置
+
+站点设置在后台「设置」里修改。时区等少数设置写在数据卷的 `/data/sspanel/.config.php` 末尾，改完执行 `docker compose restart web cron`。
 
 不要在容器中运行 `php xcat Update`。
 

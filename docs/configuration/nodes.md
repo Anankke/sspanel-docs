@@ -373,12 +373,7 @@ SSPanel-UIM 通过心跳机制检测节点状态：
 
 ### 离线检测配置
 
-在 `config/.config.php` 中：
-
-```php
-// 启用离线检测
-$_ENV['enable_detect_offline'] = true;
-```
+在后台「设置 → 站点 → 节点」开关「节点离线时通知管理员」，默认开启。
 
 ## 节点管理功能
 
@@ -405,8 +400,8 @@ $_ENV['enable_detect_offline'] = true;
 
 面板不包含节点后端。节点服务器上要运行一个支持 SSPanel-UIM WebAPI 的后端程序，WebAPI 即面板的 `/mod_mu` 接口：
 
-- **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。上游 v0.9.4 要求自定义配置里的 `allow_insecure`、`offset_port_node` 写成字符串，例如 `"allow_insecure": "1"`、`"offset_port_node": "8443"`，写成布尔值或数字会解析失败并继续使用旧配置，面板保存时不会提示。
-- **soga**：闭源，对接类型选 `sspanel`。
+- **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。上游 v0.9.4 要求自定义配置里的 `allow_insecure`、`offset_port_node` 写成字符串，例如 `"allow_insecure": "1"`、`"offset_port_node": "8443"`，写成布尔值或数字会解析失败并继续使用旧配置，面板保存时不会提示。v0.9.4 和 HoshinoNeko 分支的 v0.9.8 都不读 `server_key`，接不了 Shadowsocks 2022 节点，启动时报 `bad key` 退出。
+- **soga**：闭源，对接类型选 `sspanel`。对接 VMess 节点时，要在自定义配置里写 `"alter_id": "0"`，值必须是字符串。不写时 soga 按 2 处理，写成数字 `0` 也不认，用户都连不上。Shadowsocks 2022 节点可以用 soga 对接。
 
 V2bX、v2node、Xboard-Node、ppanel-node 只支持 V2Board、Xboard 或 PPanel 的接口，不能对接 SSPanel-UIM。
 
@@ -414,20 +409,17 @@ V2bX、v2node、Xboard-Node、ppanel-node 只支持 V2Board、Xboard 或 PPanel 
 
 后端请求 `/mod_mu` 接口时用 `key` 参数携带 `muKey`。下列条件任一不满足，面板都返回 401 `Invalid request.`：
 
-- `$_ENV['webAPI']` 为 `true`
+- 后台「设置 → 站点 → 节点」里的「开启节点接口（WebAPI）」已开启
 - `key` 等于 `$_ENV['muKey']`
 - `https://` 加上请求的 Host 头，与 `$_ENV['webAPIUrl']` 完全相同，`webAPIUrl` 默认等于 `baseUrl`。后端里填写的面板地址，域名和端口都要与 `webAPIUrl` 一致
-- `checkNodeIp` 为 `true` 时，请求来源 IP 必须是某个节点的 IPv4 或 IPv6 地址，`127.0.0.1` 和 `::1` 不受此限制
+- 同一页的「核对节点接口请求的来源 IP」开启时，请求来源 IP 必须是某个节点的 IPv4 或 IPv6 地址，`127.0.0.1` 和 `::1` 不受此限制
 
 在 `config/.config.php` 中：
 
 ```php
-$_ENV['webAPI'] = true;
 $_ENV['webAPIUrl'] = $_ENV['baseUrl'];
 // WebAPI 密钥，务必改成随机字符串
 $_ENV['muKey'] = 'ChangeToRandomString';
-// 是否验证节点 IP
-$_ENV['checkNodeIp'] = true;
 ```
 
 

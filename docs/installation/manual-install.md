@@ -608,7 +608,6 @@ fi
 
 # 复制配置文件
 cp config/.config.example.php config/.config.php
-cp config/appprofile.example.php config/appprofile.php
 ```
 
 ### 设置目录权限
@@ -632,12 +631,10 @@ chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在且可写
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
-mkdir -p /var/www/sspanel/storage/framework/twig/cache
 chmod -R 777 /var/www/sspanel/storage/framework
 
 # 配置文件权限（初次安装）
 chmod 664 /var/www/sspanel/config/.config.php
-chmod 664 /var/www/sspanel/config/appprofile.php
 ```
 
 </TabItem>
@@ -655,12 +652,10 @@ chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在且可写
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
-mkdir -p /var/www/sspanel/storage/framework/twig/cache
 chmod -R 777 /var/www/sspanel/storage/framework
 
 # 配置文件权限（初次安装）
 chmod 664 /var/www/sspanel/config/.config.php
-chmod 664 /var/www/sspanel/config/appprofile.php
 ```
 
 </TabItem>
@@ -678,12 +673,10 @@ chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在且可写
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
-mkdir -p /var/www/sspanel/storage/framework/twig/cache
 chmod -R 777 /var/www/sspanel/storage/framework
 
 # 配置文件权限（初次安装）
 chmod 664 /var/www/sspanel/config/.config.php
-chmod 664 /var/www/sspanel/config/appprofile.php
 
 ```
 
@@ -702,12 +695,10 @@ chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在且可写
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
-mkdir -p /var/www/sspanel/storage/framework/twig/cache
 chmod -R 777 /var/www/sspanel/storage/framework
 
 # 配置文件权限（初次安装）
 chmod 664 /var/www/sspanel/config/.config.php
-chmod 664 /var/www/sspanel/config/appprofile.php
 ```
 
 </TabItem>
@@ -1077,7 +1068,7 @@ crontab -l | grep xcat
 
 :::warning 安全提醒
 - 请确保已配置 SSL 证书（步骤11）
-- 定期备份数据库和配置文件
+- 定期运行 `php xcat Backup`，把 `storage/backups` 里的备份拷到别的机器
 - 及时更新系统和 SSPanel-UIM
 :::
 
@@ -1143,7 +1134,6 @@ chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
-mkdir -p /var/www/sspanel/storage/framework/twig/cache
 chmod -R 777 /var/www/sspanel/storage/framework
 ```
 
@@ -1163,7 +1153,6 @@ chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
-mkdir -p /var/www/sspanel/storage/framework/twig/cache
 chmod -R 777 /var/www/sspanel/storage/framework
 
 # SELinux 相关

@@ -169,7 +169,7 @@ php xcat Tool importSetting
 
 ### 2. 配置不生效
 
-数据库配置每次读取都直接查询数据库，修改后立即生效。`config/.config.php` 中的配置会被 OPcache 缓存，按[系统优化](../optimization/system-optimization)设置了 `opcache.validate_timestamps=0` 时，修改后需要重启 PHP-FPM。
+数据库配置在每次请求开始时从数据库读取，在后台修改后立即生效。`config/.config.php` 中的配置会被 OPcache 缓存，按[系统优化](../optimization/system-optimization)设置了 `opcache.validate_timestamps=0` 时，修改后需要重启 PHP-FPM。
 
 ### 3. 类型错误
 

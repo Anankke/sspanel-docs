@@ -59,7 +59,7 @@ JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量
 - VMess 节点只在自定义配置写了 `"security": "tls"` 时开启 TLS，见[节点配置](./nodes#vmess-节点配置)
 
 :::info sing-box 版本
-面板自带的 sing-box 配置模板，即 `config/appprofile.example.php` 中的 `SingBox_Config`，需要 sing-box 1.14.0 及以上版本。站点实际使用的是自己的 `config/appprofile.php`，升级面板不会更新这个文件，需要手动把示例文件中的新模板合并进去。
+面板自带的 sing-box 配置模板需要 sing-box 1.14.0 及以上版本。模板怎么改、怎么随升级更新，见[订阅模板](#订阅模板)。
 :::
 
 ### 4. V2Ray 格式
@@ -135,18 +135,32 @@ Hysteria2 节点的 URI 列表。
 
 ### 基础配置
 
-在 `config/.config.php` 中配置：
+订阅功能的开关在后台「设置 → 站点 → 订阅」，默认开启。订阅地址在 `config/.config.php` 中配置，通常与站点地址相同：
 
 ```php
-// 订阅设置
-$_ENV['Subscribe'] = true;          // 启用订阅功能
-$_ENV['subUrl'] = $_ENV['baseUrl']; // 订阅地址
+$_ENV['subUrl'] = $_ENV['baseUrl'];
 ```
 
-:::info 配置说明
-- `Subscribe`：控制是否启用订阅功能
-- `subUrl`：订阅服务的基础 URL，通常与站点主域名相同
-:::
+### 订阅模板
+
+Clash、sing-box、V2Ray JSON 订阅的默认模板在 `config/appprofile.example.php`，随升级更新，不要直接改它。站点的改动写在 `config/appprofile.php`（Docker 站点是数据卷里的 `/data/sspanel/appprofile.php`），没有这个文件时全部用默认模板：
+
+```php
+<?php
+
+require __DIR__ . '/appprofile.example.php';
+
+// 改一个值
+$_ENV['Clash_Config']['port'] = 7890;
+// 在最前面加一条规则
+array_unshift($_ENV['Clash_Group_Config']['rules'], 'DOMAIN-SUFFIX,example.com,🎯 Direct');
+```
+
+Docker 站点的 `require` 写 `/app/config/appprofile.example.php`，首次启动生成的文件里已经写好。
+
+只改个别值时照上面写，其余部分会继续随升级更新。给 `$_ENV['SingBox_Config']` 这样的整块重新赋值后，这一块就固定下来，不再更新。后台「系统状态」的「订阅模板」一行列出哪些块和默认模板不同，点「查看差别」能看到具体内容。
+
+以前安装的裸机站点，`config/appprofile.php` 是示例文件的整份拷贝。升级时会去掉其中从没改过的块，改过的块原样保留，原文件存为 `config/appprofile.php.bak`。
 
 ### 订阅令牌管理
 
@@ -199,12 +213,10 @@ $_ENV['subUrl'] = $_ENV['baseUrl']; // 订阅地址
 
 订阅链接的访问受到速率限制保护：
 
-- 基于 IP 地址的限制：`$_ENV['rate_limit_sub_ip']`，默认每个 IP 每分钟 10 次
-- 基于订阅令牌的限制：`$_ENV['rate_limit_sub']`，默认每个令牌每分钟 10 次
+- 每个 IP 默认每分钟 10 次
+- 每个订阅令牌默认每分钟 10 次
 
-:::info 速率限制
-速率限制需要先启用 `$_ENV['enable_rate_limit']` 配置，示例配置中默认已启用。
-:::
+在后台「设置 → 站点 → 请求限制」里修改次数，或者关闭全部限制。
 
 ## 客户端配置指南
 
@@ -234,7 +246,7 @@ $_ENV['subUrl'] = $_ENV['baseUrl']; // 订阅地址
 ### 订阅无法更新
 
 1. **检查订阅功能状态**
-   - 确认 `$_ENV['Subscribe']` 已启用
+   - 确认后台「设置 → 站点 → 订阅」里的「提供订阅」已开启
    - 检查订阅 URL 配置是否正确
 
 2. **验证订阅令牌**

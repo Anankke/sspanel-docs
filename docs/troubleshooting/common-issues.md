@@ -151,38 +151,60 @@ Failed to open stream: Permission denied
 
 **解决方案：**
 
-升级前先备份数据库，再读目标版本在 [GitHub Releases](https://github.com/Anankke/SSPanel-UIM/releases) 上的发布说明，其中写有该版本的升级前提、要用的数据库版本号和升级命令。升级用站点目录下的 `update.sh`，不要只执行 `git pull`：
+先读目标版本在 [GitHub Releases](https://github.com/Anankke/SSPanel-UIM/releases) 上的发布说明，再用站点目录下的 `update.sh` 升级，不要只执行 `git pull`：
 
 ```bash
 cd /var/www/sspanel
-# 升级到某个发行版，第三个参数是发布说明中给出的数据库版本号
-bash update.sh release 版本号 数据库版本号
-# 或升级到最新的 master
-bash update.sh master
+# 升级到最新的发行版
+./update.sh
+# 升级到指定的发行版
+./update.sh release 版本号
+# 退回上一次升级之前
+./update.sh rollback
 ```
 
-`update.sh` 的行为：
+:::info 从 26.3.2 及以前的版本升级
+这些版本自带的 `update.sh` 没有上面的用法，也不会自动备份。第一次升级要先手动备份数据库和 `config/` 目录，再执行 `bash update.sh release 版本号 数据库版本号`，两个参数都写在发布说明里。以后的升级就可以用上面的命令。
+:::
 
-- 站点目录里有 `composer.phar` 时用它，否则用 PATH 中的 `composer`
-- 切换代码之前，按目标版本的 `composer.json` 和 `composer.lock` 检查 PHP 版本与扩展，不满足就直接退出，站点不受影响
-- 用 `git reset --hard` 切换代码，对仓库里已有文件的本地修改会被丢弃
-- 切换代码后依次执行 `composer install`、`php xcat Update`、`php xcat Migration`、`php xcat Tool importSetting`。`php xcat Update` 按新的示例文件重新生成 `config/.config.php` 并保留原有取值，原文件备份为 `config/.config.php.bak`
-- 数据库迁移完成之前任何一步失败，脚本会把代码、依赖和 `config/.config.php` 回滚到升级前的版本。迁移本身无法回滚，迁移中途失败时，已经执行的数据库改动会留下，站点不正常就用升级前的数据库备份恢复。26.3.0 起迁移失败后修好原因重新运行 `update.sh`，会从失败的那个迁移接着执行
-- 迁移完成之后的步骤失败时脚本不回滚，修好问题后执行 `php xcat Tool importSetting` 完成升级
+用有权修改站点文件的用户运行。`update.sh` 的过程：
 
-不用脚本时，按同样的顺序手动执行：
+1. 检查 PHP 版本、扩展和目录权限，下载新版本的依赖包。不满足条件就退出，站点不受影响
+2. 关闭站点，访问时返回 503，定时任务跳过。通常只关几十秒
+3. 把数据库、`config/.config.php` 和 `config/appprofile.php` 备份到 `storage/backups`。不想备份时加 `--no-backup`
+4. 换代码、装依赖、合并配置文件、迁移数据库、导入新设置
+5. 从本机访问站点的 `/healthz`，确认新版本能运行，然后重新开放站点
+
+迁移失败，或者新版本运行不起来时，代码、依赖、配置和数据库会自动退回升级之前的样子。
+
+需要注意：
+
+- 切换代码用的是 `git reset --hard`，对仓库里已有文件的本地修改会被丢弃
+- 备份要用 `mariadb-dump` 或 `mysqldump`。提示没有找到时，Debian、Ubuntu 安装 `mariadb-client`，CentOS、RHEL 安装 `mariadb`。使用 PostgreSQL 的站点需要 `pg_dump`
+- 备份不会自动删除，请定期拷到别的机器并清理旧的
+- 升级中途断电或被强行结束时，站点会一直返回 503。再运行一次 `./update.sh` 接着升级，或者运行 `./update.sh rollback` 退回
+- `rollback` 会用升级前的备份替换数据库，升级之后的订单、用户和设置都会丢失
+
+### 备份与恢复
 
 ```bash
-composer install --no-dev --optimize-autoloader
-php xcat Update
-php xcat Migration latest
-php xcat Tool importSetting
-rm -rf storage/framework/smarty/cache/*
-rm -rf storage/framework/smarty/compile/*
-rm -rf storage/framework/twig/cache/*
+# 备份到 storage/backups
+php xcat Backup
+# 列出已有的备份
+php xcat Restore
+# 恢复，先停掉网站和定时任务
+php xcat Restore storage/backups/文件名.zip
 ```
 
-升级不会更新存放订阅模板的 `config/appprofile.php`。如果 `config/appprofile.example.php` 有变化，需要手动把改动合并到 `config/appprofile.php`。
+恢复之前会把当前的状态另存一份备份。恢复只换数据库和配置文件，不换代码；提示数据库版本和代码对不上时，按提示换回备份时的代码，或者执行迁移。
+
+### 查看站点是否正常
+
+后台「系统状态」列出定时任务、发信、目录权限、PHP、GeoIP、证书和新版本的情况，有问题的会写明怎么处理。
+
+外部监控可以访问 `/healthz`。正常时返回 200；数据库连不上、定时任务停止或出错、发信一直失败、目录不可写时返回 503。
+
+定时任务出错或发信一直失败时，面板还会通过 Telegram、Discord 或 Slack 通知绑定了账号的管理员。定时任务完全停止时面板发不出通知，要靠上面两处发现。
 
 ### 升级到 26.3.0
 
@@ -353,7 +375,7 @@ OPTIMIZE TABLE online_log;
 ## GeoIP2 配置
 
 **问题描述：**
-IP 位置显示为 `GeoIP2 service not configured`，或无法显示用户地理位置信息。`maxmind_license_key` 为空时会显示前者。
+IP 位置显示为 `GeoIP2 service not configured`，或无法显示用户地理位置信息。没有填 MaxMind 许可证密钥时会显示前者。
 
 **解决方案：**
 
@@ -388,18 +410,12 @@ IP 位置显示为 `GeoIP2 service not configured`，或无法显示用户地理
 
 ### 永久方案
 
-修改 `config/.config.php` 中的相关配置：
+在后台「设置 → 站点 → 账户」修改：
 
-未勾选"记住我"时的 1 小时登录时长写在 `src/Controllers/AuthController.php` 中，没有对应的配置项。
+- 「登录状态和 IP 绑定」「登录状态和设备绑定」改为关闭
+- 「勾选「记住此设备」后保持登录的天数」改大，例如 30，原值为 7
 
-```php
-// 1. 调整安全绑定设置
-$_ENV['enable_login_bind_ip'] = false;     // 禁用 IP 绑定
-$_ENV['enable_login_bind_device'] = false; // 禁用设备绑定
-
-// 2. 延长"记住我"时长
-$_ENV['rememberMeDuration'] = 30; // 30 天，原值为 7 天
-```
+未勾选「记住此设备」时的 1 小时登录时长写在 `src/Controllers/AuthController.php` 中，没有对应的设置。
 
 ### 安全考量
 
@@ -412,19 +428,10 @@ $_ENV['rememberMeDuration'] = 30; // 30 天，原值为 7 天
 
 ### 推荐配置
 
-**大部分机场（用户 IP 经常变化）：**
-```php
-$_ENV['enable_login_bind_ip'] = false;     // 关闭 IP 绑定
-$_ENV['enable_login_bind_device'] = true;   // 保留设备绑定
-$_ENV['rememberMeDuration'] = 30;           // 30 天记住登录
-```
-
-**高安全性机场（重视账号安全）：**
-```php
-$_ENV['enable_login_bind_ip'] = true;       // 开启 IP 绑定
-$_ENV['enable_login_bind_device'] = true;   // 开启设备绑定
-$_ENV['rememberMeDuration'] = 7;            // 7 天记住登录
-```
+| 场景 | IP 绑定 | 设备绑定 | 保持登录 |
+|------|--------|----------|----------|
+| 用户 IP 经常变化 | 关闭 | 开启 | 30 天 |
+| 重视账号安全 | 开启 | 开启 | 7 天 |
 
 ## Cloudflare CDN 问题
 

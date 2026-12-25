@@ -8,7 +8,11 @@ tags: [configuration, basic, database, redis]
 
 # 基础配置
 
-本章节将详细介绍 SSPanel-UIM 的基础配置项。基础配置项位于 `config/.config.php` 文件中；Clash、sing-box、V2Ray JSON 的订阅模板位于 `config/appprofile.php`；其余运营设置保存在数据库中，在管理后台修改。
+连接数据库之前就要用的设置、密钥和地址写在 `config/.config.php` 里，其余设置保存在数据库中，在管理后台「设置」里修改。
+
+:::info 从 26.3.2 及以前的版本升级
+站点名称、默认主题、登录绑定、请求限制、GeoIP、客户端下载等设置以前也在 `config/.config.php` 里，现在都在后台「设置 → 站点」。升级时会按文件里的值自动搬过去，不用重新填。
+:::
 
 ## 配置文件位置
 
@@ -17,10 +21,9 @@ SSPanel-UIM 的主配置文件位于：
 /path/to/sspanel/config/.config.php
 ```
 
-首次安装时，需要从示例文件复制这两个文件，缺少任意一个站点都无法打开：
+首次安装时从示例文件复制，缺少它站点无法打开：
 ```bash
 cp config/.config.example.php config/.config.php
-cp config/appprofile.example.php config/appprofile.php
 ```
 
 ## 核心配置
@@ -28,9 +31,6 @@ cp config/appprofile.example.php config/appprofile.php
 ### 站点基本信息
 
 ```php
-// 站点名称
-$_ENV['appName'] = 'SSPanel-UIM';
-
 // 站点地址（必须以 https:// 开头，不要以 / 结尾）
 $_ENV['baseUrl'] = 'https://sspanel.example.com';
 
@@ -143,20 +143,12 @@ GeoIP2 用于识别用户的地理位置信息，需要 MaxMind 账户 ID 和 Li
 
 ### 配置 GeoIP2
 
-```php
-// MaxMind 账户 ID，登录后在账户页面查看
-$_ENV['maxmind_account_id'] = 'your_account_id_here';
-// MaxMind License Key
-$_ENV['maxmind_license_key'] = 'your_license_key_here';
-
-// GeoIP 显示语言
-$_ENV['geoip_locale'] = 'zh-CN'; // 可选：zh-CN, en, ja 等
-```
+在后台「设置 → 站点」填写 MaxMind 账号 ID、许可证密钥和 IP 归属地的语言。账号 ID 登录 MaxMind 后在账户页面查看，语言可填 `zh-CN`、`en`、`ja` 等。
 
 :::info 说明
 - 免费的 GeoLite2 数据库每周更新一次
 - 代码仓库自带一份数据库，存储在 `storage/GeoLite2-City/GeoLite2-City.mmdb` 和 `storage/GeoLite2-Country/GeoLite2-Country.mmdb`
-- `maxmind_license_key` 为空时，面板不查询 IP 位置，统一显示 `GeoIP2 service not configured`
+- 没有填许可证密钥时，面板不查询 IP 位置，统一显示 `GeoIP2 service not configured`
 :::
 
 :::tip 更新数据库
@@ -171,16 +163,7 @@ php xcat Tool updateGeoIP2
 
 ### 登录安全
 
-```php
-// 是否将登录线程和 IP 绑定
-$_ENV['enable_login_bind_ip'] = true;
-
-// 是否将登录线程和设备绑定
-$_ENV['enable_login_bind_device'] = true;
-
-// 记住登录时长（天）
-$_ENV['rememberMeDuration'] = 7;
-```
+在后台「设置 → 站点 → 账户」修改：登录状态和 IP 绑定、登录状态和设备绑定（默认都开启），以及勾选「记住此设备」后保持登录的天数（默认 7 天）。
 
 ### HTTPS 强制
 
