@@ -164,25 +164,27 @@ cd /var/www/sspanel
 ```
 
 :::info 从 26.3.2 及以前的版本升级
-这些版本自带的 `update.sh` 没有上面的用法，也不会自动备份。第一次升级要先手动备份数据库和 `config/` 目录，再执行 `bash update.sh release 版本号 数据库版本号`，两个参数都写在发布说明里。以后的升级就可以用上面的命令。
+这些版本自带的 `update.sh` 没有上面的用法，也不会自动备份，请照[升级到 26.4.0](#升级到-2640)做。以后的升级就可以用上面的命令。
 :::
 
 用有权修改站点文件的用户运行。`update.sh` 的过程：
 
 1. 检查 PHP 版本、扩展和目录权限，下载新版本的依赖包。不满足条件就退出，站点不受影响
 2. 关闭站点，访问时返回 503，定时任务跳过。通常只关几十秒
-3. 把数据库、`config/.config.php` 和 `config/appprofile.php` 备份到 `storage/backups`。不想备份时加 `--no-backup`
+3. 把数据库、`config/.config.php` 和站点自己的订阅模板备份到 `storage/backups`。不想备份时加 `--no-backup`
 4. 换代码、装依赖、合并配置文件、迁移数据库、导入新设置
 5. 从本机访问站点的 `/healthz`，确认新版本能运行，然后重新开放站点
 
-迁移失败，或者新版本运行不起来时，代码、依赖、配置和数据库会自动退回升级之前的样子。
+迁移失败，或者新版本运行不起来时，代码、依赖、配置和数据库会自动退回升级之前的样子。只有导入新设置失败时不退回，修好原因后执行 `php xcat Tool importSetting` 完成升级。
 
 需要注意：
 
 - 切换代码用的是 `git reset --hard`，对仓库里已有文件的本地修改会被丢弃
+- 用 root 运行过 `update.sh` 的，升级后把文件还给网站用户，例如 `chown -R www-data:www-data /var/www/sspanel`
+- `update.sh` 会让 PHP-FPM 换用新代码。按[系统优化](../optimization/system-optimization)设置了 `opcache.validate_timestamps=0`、又提示从本机访问不到 `/healthz` 的，升级或退回后要自己重启 PHP-FPM
 - 备份要用 `mariadb-dump` 或 `mysqldump`。提示没有找到时，Debian、Ubuntu 安装 `mariadb-client`，CentOS、RHEL 安装 `mariadb`。使用 PostgreSQL 的站点需要 `pg_dump`
 - 备份不会自动删除，请定期拷到别的机器并清理旧的
-- 升级中途断电或被强行结束时，站点会一直返回 503。再运行一次 `./update.sh` 接着升级，或者运行 `./update.sh rollback` 退回
+- 升级中途断电或被强行结束时，站点会一直返回 503。再运行一次 `./update.sh`：能接着升级就接着，不能就退回升级之前的样子，这时再升级一次。也可以运行 `./update.sh rollback` 退回
 - `rollback` 会用升级前的备份替换数据库，升级之后的订单、用户和设置都会丢失
 
 ### 备份与恢复
@@ -196,7 +198,7 @@ php xcat Restore
 php xcat Restore storage/backups/文件名.zip
 ```
 
-恢复之前会把当前的状态另存一份备份。恢复只换数据库和配置文件，不换代码；提示数据库版本和代码对不上时，按提示换回备份时的代码，或者执行迁移。
+恢复之前会问「继续？(y/N)」，输入 `y` 后先把当前的状态另存一份备份。恢复只换数据库、`.config.php` 和订阅模板，不换代码；提示数据库版本和代码对不上时，按提示换回备份时的代码，或者执行迁移。
 
 ### 查看站点是否正常
 
@@ -205,6 +207,93 @@ php xcat Restore storage/backups/文件名.zip
 外部监控可以访问 `/healthz`。正常时返回 200；数据库连不上、定时任务停止或出错、发信一直失败、目录不可写时返回 503。
 
 定时任务出错或发信一直失败时，面板还会通过 Telegram、Discord 或 Slack 通知绑定了账号的管理员。定时任务完全停止时面板发不出通知，要靠上面两处发现。
+
+### 升级到 26.4.0
+
+数据库结构有变化，要退回去只能用升级前的备份。比 26.1.0 更早的站点先升级到 26.1.0，从 26.1.0 起可以直接升级到 26.4.0。还在用 PHP 8.2 或 8.3 的，先照[升级到 26.2.0](#升级到-2620)里的 1 到 3 步做。
+
+比 26.3.2 更早的，还要读中间各个版本的发布说明，其中的升级命令不用执行。合并 `config/appprofile.php` 的步骤，不用 Docker 的站点由这次的 `update.sh` 完成，Docker 站点改过 `/data/sspanel/appprofile.php` 的仍要自己合并。说明里提到的 `auto_detect_ban_number` 现在在「设置 → 站点 → 节点」，叫「审计自动封禁：触发多少次后封禁」。
+
+用 Docker 部署的站点按 [Docker 部署](../installation/docker-install#升级)升级，会自动备份，升级完看[升级之后](#升级之后)。
+
+不用 Docker 的站点，现在的 `update.sh` 还不会备份，请照下面的步骤做。命令里的 `-u sspanel` 是数据库用户，后面的 `sspanel` 是数据库名，换成 `config/.config.php` 里写的；运行时会问数据库密码。
+
+1. 用 `crontab -e` 注释掉 `xcat Cron` 那一行，再停掉 Web 服务器：
+
+   ```bash
+   systemctl stop nginx
+   ```
+
+2. 在站点目录里备份数据库和 `config` 目录：
+
+   ```bash
+   cd /var/www/sspanel
+   mariadb-dump --single-transaction --no-tablespaces -u sspanel -p sspanel > ../sspanel-before-26.4.0.sql
+   tar czf ../sspanel-config-before-26.4.0.tgz config
+   ```
+
+3. 升级：
+
+   ```bash
+   bash update.sh release 26.4.0 2026122616
+   ```
+
+   检查 PHP 和扩展时失败，站点不受影响，修好后再运行一次。之后的步骤报错，或者中途断线、断电，数据库可能已经改了一部分，这时登录页也许还打得开，但站点不能照常用。请先照下面退回旧版本的步骤做，再重新升级。
+
+4. 用 root 运行的，把文件还给网站用户。CentOS、RHEL 换成 `nginx:nginx`，Arch Linux 换成 `http:http`：
+
+   ```bash
+   chown -R www-data:www-data /var/www/sspanel
+   ```
+
+5. 重启 PHP-FPM，打开 Web 服务器，再恢复 crontab 里的定时任务：
+
+   ```bash
+   systemctl restart php8.4-fpm
+   systemctl start nginx
+   ```
+
+要退回旧版本，先停掉定时任务和 Web 服务器，再执行下面的命令，`26.3.2` 换成升级前的版本。升级之后的订单、用户和设置都会丢失：
+
+```bash
+cd /var/www/sspanel
+git reset --hard 26.3.2
+composer install --no-dev --optimize-autoloader
+tar xzf ../sspanel-config-before-26.4.0.tgz
+rm -rf storage/framework/smarty/compile/*
+mariadb -u sspanel -p -e 'DROP DATABASE sspanel; CREATE DATABASE sspanel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+mariadb -u sspanel -p sspanel < ../sspanel-before-26.4.0.sql
+```
+
+然后照第 4、5 步把文件还给网站用户，重启 PHP-FPM，打开 Web 服务器和定时任务。升级后点过「Set Webhook」的，退回后再点一次。
+
+从 26.4.0 起，升级只要运行 `./update.sh`，退回只要运行 `./update.sh rollback`，见[更新代码后出现错误](#更新代码后出现错误)。
+
+#### 升级之后
+
+需要检查或动手的：
+
+- **PayPal** 在 26.4.0 中不可用，启用了的请在「设置 → 财务」关掉
+- **站点设置**：站点名称、主题、登录绑定、请求限制、GeoIP、客户端下载等设置从 `.config.php` 搬到了后台「设置 → 站点」，值会自动带过去。以后改 `.config.php` 里的旧键不起作用，自己写的代码要改用 `App\Models\Config::obtain()` 读取
+- **sing-box**：默认模板需要 sing-box 1.14.0 及以上版本，请用旧版客户端的用户更新。改过 `SingBox_Config` 的站点沿用自己的模板
+- **V2Ray JSON**：在 `config/appprofile.php` 里改过 `V2RayJson_Config` 的，照新的 `config/appprofile.example.php` 重新改一遍
+- **绑定 Telegram**：现在由用户打开机器人完成，不再用网页登录。在「设置 → IM」填好「Bot Account Username」；没有设置过 Webhook 的，点击「Reset Webhook Token」，再点击「Set Webhook」。见[绑定流程](../configuration/im#绑定流程)
+- **客户端下载**：用 R2 提供下载的，运行一次 `php xcat ClientDownload`
+- **等级到期时的流量**：「设置 → 站点 → 账户」的「等级到期时把流量重置为（GB），小于 0 时不重置」填了负数的，到期后已用流量现在会保留。想清零就填 0 或更大的数
+- **自己写的代码**：直接改 `is_banned` 的，改用 `App\Services\AccountStanding`；直接改订单、账单的，改用 `App\Services\Purchase\Purchase`；直接改等级、流量的，改用 `App\Services\Entitlement`
+- **外部监控**：升级后第一轮定时任务跑完之前，`/healthz` 返回 503
+- **备份**不会自动删除，请自己清理旧的
+
+用起来和以前不一样的：
+
+- 订阅里的节点按「次序」和名称排序，不再先按等级
+- 在用户页隐藏的节点继续服务已经拿到配置的用户，要停掉节点请停节点上的程序
+- 流量用尽的节点会断开它的用户
+- 部分支付的订单满一天没有付清会自动取消，抵掉的余额退回，以前积下的也一样
+- 邮箱地址一律存成小写
+- 后台的列表改成一页一页加载
+- 用户中心不再列出 V2Ray JSON 订阅，要用的在订阅地址后面加 `/v2rayjson`
+- CSS 和 JS 文件的地址末尾带 `?v=`。用 CDN 的站点，缓存键里要保留查询字符串
 
 ### 升级到 26.3.0
 
@@ -333,8 +422,7 @@ journalctl -u v2ray -f
 # 同步时间
 ntpdate -u ntp.aliyun.com
 
-# 查看节点最后上报时间
-# 在管理面板查看节点列表
+# 节点是否在线，看用户中心的「节点」页
 ```
 
 ## 性能问题
@@ -375,7 +463,7 @@ OPTIMIZE TABLE online_log;
 ## GeoIP2 配置
 
 **问题描述：**
-IP 位置显示为 `GeoIP2 service not configured`，或无法显示用户地理位置信息。没有填 MaxMind 许可证密钥时会显示前者。
+各页面没有「IP 归属地」一栏，或 IP 位置显示为 `GeoIP2 service not configured`。前者是没有填 MaxMind 许可证密钥，后者是 GeoIP2 数据库文件损坏，运行 `php xcat Tool updateGeoIP2` 重新下载。
 
 **解决方案：**
 
@@ -390,10 +478,10 @@ IP 位置显示为 `GeoIP2 service not configured`，或无法显示用户地理
 **原因分析：**
 
 1. **默认会话时长过短**
-   - 默认登录时长仅 1 小时（未勾选"记住我"）
-   - 勾选"记住我"可延长至 7 天
+   - 默认登录时长仅 1 小时（未勾选「记住此设备」）
+   - 勾选「记住此设备」可延长至 7 天
 
-2. **安全绑定机制触发**
+2. **安全绑定机制触发**（新装的站默认都关闭，从旧版本升级的站沿用原来的值）
    - IP 绑定：IP 地址变化会导致退出
    - 设备绑定：User-Agent 变化会导致退出
 
@@ -406,7 +494,7 @@ IP 位置显示为 `GeoIP2 service not configured`，或无法显示用户地理
 **解决方案：**
 
 ### 临时方案
-登录时勾选"记住我"选项，可将会话延长至 7 天。
+登录时勾选「记住此设备」，可将会话延长至 7 天。
 
 ### 永久方案
 

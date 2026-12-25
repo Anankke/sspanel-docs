@@ -41,18 +41,25 @@ docker compose exec web php xcat Tool createAdmin admin@example.com 'your-passwo
 
 ## 升级
 
+`.env` 里写了 `SSPANEL_VERSION` 的，先把它改成新版本号，例如 `26.4.0`。然后执行：
+
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
-固定版本时，修改 `.env` 中的 `SSPANEL_VERSION` 后执行 `docker compose up -d`。
+换成另一个版本的镜像后第一次 `docker compose up` 时，`init` 先把数据库、`.config.php` 和站点自己的订阅模板备份到 `/data/sspanel/backups`，再运行迁移。从 26.3.2 及以前的版本升上来也一样。备份失败时 `init` 停下，数据库不动。
 
-换成另一个版本的镜像后第一次 `docker compose up` 时，`init` 先把数据库、`.config.php` 和 `appprofile.php` 备份到 `/data/sspanel/backups`，再运行迁移。备份失败时 `init` 停下，数据库不动。
+迁移失败时 `docker compose up -d` 报错，`web` 与 `cron` 保持停止，站点无法访问。用 `docker compose logs init` 查看原因，修好后再运行一次 `docker compose up -d`，或者[退回旧版本](#退回旧版本)。每运行一次都会多一份备份，第一份才是升级前的。
 
-迁移失败时 `docker compose up -d` 报错，`web` 与 `cron` 保持停止，站点无法访问，直到问题解决。
+日志里是 `Another migration is running` 的，是上一次升级时断电、数据库停掉或被强行结束，留下了一把锁。先清掉它再运行：
 
-失败原因用 `docker compose logs init` 查看。
+```bash
+docker compose exec mariadb sh -c 'mariadb -u sspanel -p"$MARIADB_PASSWORD" sspanel -e "TRUNCATE migration_locks"'
+docker compose up -d
+```
+
+升级到 26.4.0 以后要检查和动手的事，见[升级之后](../troubleshooting/common-issues#升级之后)。
 
 ## 备份与恢复
 
@@ -63,15 +70,32 @@ docker compose exec web php xcat Backup
 docker compose cp web:/data/sspanel/backups .
 ```
 
-恢复会把数据库和两个配置文件换成备份里的，备份之后的订单、用户和设置都会丢失：
+恢复会把数据库、`.config.php` 和订阅模板换成备份里的，备份之后的订单、用户和设置都会丢失。第二条命令列出已有的备份，第三条恢复其中一份，问「继续？(y/N)」时输入 `y`：
 
 ```bash
 docker compose stop web cron
+docker compose run --rm init php xcat Restore
 docker compose run --rm init php xcat Restore storage/backups/文件名.zip
 docker compose up -d
 ```
 
-迁移运行后不能直接换回旧版本镜像。要退回旧版本，先照上面恢复升级前的备份，在 `docker compose up -d` 之前把 `.env` 里的 `SSPANEL_VERSION` 改回旧版本。
+### 退回旧版本
+
+迁移运行后不能直接换回旧版本镜像。先停站，列出备份，恢复升级时生成的第一份，问「继续？(y/N)」时输入 `y`：
+
+```bash
+docker compose stop web cron
+docker compose run --rm init php xcat Restore
+docker compose run --rm init php xcat Restore storage/backups/文件名.zip
+```
+
+恢复完成以后，再把 `.env` 里的 `SSPANEL_VERSION` 改成升级前的版本，例如 `SSPANEL_VERSION=26.3.2`，没有这一行就加上。不要先改：26.3.2 及以前的镜像里没有恢复命令。然后启动：
+
+```bash
+docker compose up -d
+```
+
+升级后点过「Set Webhook」的，退回后再点一次。
 
 ## 其他设置
 
