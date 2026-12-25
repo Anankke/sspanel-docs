@@ -36,6 +36,7 @@ SSPanel-UIM 支持三种主要的商品类型，每种类型都有其特定的�
 - node_group: 节点组
 - speed_limit: 速率限制（Mbps）
 - ip_limit: 设备数限制
+- auto_renew: 能不能自动续费，默认可以；选「不可以」后，用户不能再打开自动续费，已经打开的到期不扣款，只通知本人
 :::
 
 ### 2. 流量包（bandwidth）
