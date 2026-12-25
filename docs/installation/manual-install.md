@@ -478,6 +478,29 @@ FLUSH PRIVILEGES;
 EOF
 ```
 
+### 用别的数据库
+
+没有特别的理由就用 MariaDB。要用别的，跳过上面的安装，建好一个空库，装上对应的 PHP 扩展，步骤 7 里在 `.config.php` 多填两项：
+
+| 数据库 | PHP 扩展 | `db_driver` | `db_port` |
+|---|---|---|---|
+| MariaDB 10.11+ | `pdo_mysql` | `mariadb` | `3306` |
+| MySQL 8.4+ | `pdo_mysql` | `mysql` | `3306` |
+| PostgreSQL 15+ | `pdo_pgsql` | `pgsql` | `5432` |
+| SQLite 3.35+ | `pdo_sqlite`、`sqlite3` | `sqlite` | 不填 |
+| SQL Server 2019+ | `pdo_sqlsrv` | `sqlsrv` | `1433` |
+
+- **SQLite** 只适合用户不多的单机站，所有写入排队进行。`db_database` 填数据库文件的绝对路径，放在网站目录外面。先建好空文件，网站用户和跑定时任务的用户都要能写这个文件和它所在的目录：
+
+  ```bash
+  mkdir -p /var/lib/sspanel && touch /var/lib/sspanel/sspanel.sqlite
+  chown -R www-data:www-data /var/lib/sspanel
+  ```
+
+- **PostgreSQL** 要装 `postgresql-client`，版本不能比服务器旧，`xcat Backup` 靠它备份。
+- **SQL Server** 不能用 `xcat Backup`，请用它自己的备份；升级时运行 `update.sh` 加上 `--no-backup`。
+- 面板不会把已有的站从一种数据库搬到另一种，装之前先想好用哪种。
+
 ## 步骤 4：安装 Redis
 
 <Tabs groupId="os">
@@ -945,7 +968,7 @@ php xcat Tool createAdmin
 ```
 
 :::tip 数据库初始化说明
-- `Migration new`：仅用于全新安装，要求数据库为空
+- `Migration new`：仅用于全新安装，要求数据库为空，一次装到最新版本
 - `Migration latest`：将数据库更新到最新版本
 - `importSetting`：从 config/settings.json 导入所有配置项
 - `createAdmin`：交互式创建管理员账户，需要输入邮箱和密码
