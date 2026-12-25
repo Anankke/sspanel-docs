@@ -125,7 +125,7 @@ curl -F "url=https://your-domain.com/callback/telegram?token=your_token" \
 
 #### 用户可用命令
 
-- `/start` - 开始使用机器人
+- `/start` - 开始使用机器人，带上绑定码时绑定账号
 - `/help` - 获取帮助信息
 - `/ping` - 获取自己或群组的 ID
 - `/menu` - 在私聊中显示功能菜单
@@ -136,12 +136,16 @@ curl -F "url=https://your-domain.com/callback/telegram?token=your_token" \
 
 #### 绑定流程
 
-1. 用户登录网站，在账号资料页选择 Telegram 并点击 Telegram 登录按钮
-2. 在弹出的 Telegram 授权窗口中确认
+1. 用户登录网站，在账号资料页的「IM 账号绑定」里点击「绑定 Telegram」，浏览器会打开机器人
+2. 在 Telegram 里点击「开始」，机器人回复绑定好的网站账号；打不开链接时，把按钮下面的 `/start 绑定码` 私聊发给机器人，效果一样
 3. 完成绑定后可以在机器人中使用各项功能
 
-:::info 绑定说明
-绑定通过 Telegram Login Widget 在网站上完成，需要先在 @BotFather 中用 `/setdomain` 把站点域名设置给机器人。机器人内的内联键盘只在绑定后使用。
+绑定码 10 分钟内有效，只能用一次；过期后刷新账号资料页就有新的。在群组里发送绑定码不起作用。一个 Telegram 账号只能绑定一个网站账号，换绑前先在机器人里用 `/unbind 邮箱地址` 解绑。
+
+:::info 什么时候显示
+账号资料页只列出已经配置好的平台：Telegram 需要 Telegram Token 和 Webhook 验证令牌都有值，Discord 和 Slack 需要各自的 Client ID 和 Client Secret。一个都没有配置时，没有绑定过的用户看不到「IM 账号绑定」。
+
+绑定由机器人完成，所以必须先[注册 Webhook](#注册-webhook)，「Bot 用户名」也要填对。不需要在 @BotFather 中设置域名。
 :::
 
 ### 消息格式
@@ -186,9 +190,10 @@ _斜体文本_
    - 查看系统日志中的错误信息
 
 3. **无法绑定账号**
-   - 确认机器人功能已启用
-   - 检查用户是否已绑定其他账号
-   - 查看内联键盘是否正常显示
+   - 账号资料页没有「绑定 Telegram」：填写 Telegram Token，并点击「Reset Webhook Token」生成验证令牌
+   - 按钮打开的不是自己的机器人：检查「Bot 用户名」
+   - 机器人没有回复：再点一次「Set Webhook」
+   - 机器人说绑定码无效或已过期：刷新账号资料页，用新的按钮
 
 4. **群组管理失效**
    - 确保机器人是群管理员
