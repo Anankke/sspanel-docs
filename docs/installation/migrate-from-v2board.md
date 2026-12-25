@@ -38,11 +38,11 @@ keywords: [SSPanel, V2Board, Xboard, wyx2685, 迁移, 导入]
 
 在新站的服务器上建一个目录，这里用 `/root/old`，把旧站的这些文件放进去：
 
-- **V2Board**：`.env` 和 `config/v2board.php`。改过订阅模板的，再加 `resources/rules/` 里的 `custom.clash.yaml`、`custom.surge.conf`、`custom.surfboard.conf`。
+- **V2Board**：`.env` 和 `config/v2board.php`。改过订阅模板的，再放 `resources/rules/` 里以 `custom.` 开头的文件。
 - **Xboard，用 MySQL 或 PostgreSQL**：只要 `.env`。
 - **Xboard，用 SQLite**（官方 Docker 装法的默认）：`.env` 和库文件。库文件的位置写在 `.env` 的 `DB_DATABASE` 里，一般是 `.docker/.data/database.sqlite`。旁边如果有 `database.sqlite-wal` 和 `database.sqlite-shm`，要一起拷，不然会缺最近的数据。跑命令的用户要能写这个目录，不然打不开库。
 
-库文件和 `v2board.php` 也可以直接放在 `.env` 旁边，不建子目录。
+库文件、`v2board.php` 和 `custom.` 开头的文件也可以直接放在 `.env` 旁边，不建子目录。
 
 Docker 站点要把这个目录拷进容器，后面命令里的 `/root/old` 都换成 `/data/old`：
 
@@ -69,6 +69,7 @@ $_ENV['webAPIUrl'] = 'https://节点后端里填的面板域名';
 
 - `server_token`：V2Board 在 `config/v2board.php` 里，Xboard 在后台的节点设置里，叫「通讯密钥」。
 - `webAPIUrl` 一律以 `https://` 开头，结尾不带 `/`。后端里填了端口的，这里也要写端口。
+- `subUrl` 填用户的订阅域名，同样以 `https://` 开头、结尾不带 `/`。Surge 和 Surfboard 以后都从这个地址更新配置，填错了就更新不了。
 
 ## 先试一次
 
@@ -126,7 +127,8 @@ php xcat Tool importSetting
 | 订单 | 付过款的，连同账单。没付的不带，扣住的余额还给用户 |
 | 权限组 | 换成等级和群组，每个用户能用的节点不变 |
 | 节点 | 见下 |
-| 其他 | 优惠券、送余额的礼品卡、邀请码、工单、公告、知识库、返利记录、改过的 Clash、Surge、Surfboard 模板 |
+| 订阅模板 | 改过的 Clash、Surge、Surfboard 模板，改过的 sing-box 和 Stash 模板不带，会报出来 |
+| 其他 | 优惠券、送余额的礼品卡、邀请码、工单、公告、知识库、返利记录 |
 
 不带的：支付方式的配置，个人折扣和个人返利比例，还没到账的返利，路由规则，统计，主题和插件，送天数、送流量、能用多次或有使用条件的礼品卡。导入结束时会逐样报出个数。
 

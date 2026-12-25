@@ -16,7 +16,7 @@ https://your-domain.com/sub/{token}/{subtype}
 
 其中：
 - `{token}`: 用户的唯一订阅令牌
-- `{subtype}`: 客户端格式（clash、singbox、v2rayjson 等）
+- `{subtype}`: 客户端格式（clash、singbox、v2rayjson 等）。不写就按客户端自动给：Clash 系、sing-box 系、Surge、Surfboard、Quantumult X 各给自己的格式，其他客户端给[全部节点的链接](#14-全部节点的链接)。这就是用户中心最前面的「通用订阅」
 
 ## 支持的订阅格式
 
@@ -74,13 +74,15 @@ JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量
 
 ### 5. V2RayJson 格式
 
-V2Ray 的 JSON 配置格式。
+[v2fly](https://github.com/v2fly/v2ray-core) 的 V2Ray 5 的整份配置，用 `v2ray run -c <文件> -format jsonv5` 运行。v2rayN、v2rayNG 等以 Xray 为内核的客户端读不了，请用通用订阅或 V2Ray 格式。
 
 **请求路径：** `/sub/{token}/v2rayjson`
 
 **特性：**
 - JSON 格式输出
 - 完整的 V2Ray 配置，只包含 Shadowsocks、Shadowsocks 2022、VMess、Trojan 节点
+- 没有路由规则，全部流量走第一个节点
+- V2Ray 5 不能跳过证书校验，写了 `allow_insecure` 的节点要有有效证书才连得上
 
 ### 6. Shadowsocks 格式
 
@@ -131,6 +133,43 @@ Hysteria2 节点的 URI 列表。
 **特性：**
 - 每行一个 hysteria2:// 链接，只包含 Hysteria2 节点
 
+### 11. Surge 格式
+
+整份 Surge 配置，按后台设置的间隔自动更新。
+
+**请求路径：** `/sub/{token}/surge`
+
+**特性：**
+- 包含 Shadowsocks、Shadowsocks 2022、VMess、Trojan、Hysteria2、AnyTLS、TUIC、VLESS 节点，用 gRPC 的 VMess 和 Trojan 除外
+- VLESS、TUIC 节点和 HTTPUpgrade 要 Surge iOS 6.0、Mac 6.12 及以上，更早的版本看不到这些节点，其他节点照常能用
+
+### 12. Surfboard 格式
+
+整份 Surfboard 配置，按后台设置的间隔自动更新。
+
+**请求路径：** `/sub/{token}/surfboard`
+
+**特性：**
+- 包含 Shadowsocks、Shadowsocks 2022、VMess、Trojan、AnyTLS 节点，传输方式只有 TCP 和 WebSocket
+
+### 13. Quantumult X 格式
+
+在 Quantumult X 的「节点」里作为引用资源添加。
+
+**请求路径：** `/sub/{token}/quantumultx`
+
+**特性：**
+- Base64 编码的节点列表，包含 Shadowsocks、Shadowsocks 2022、VMess、VLESS、Trojan、AnyTLS 节点，传输方式只有 TCP 和 WebSocket
+
+### 14. 全部节点的链接
+
+所有节点的分享链接放在一起，给不认识上面各种格式的客户端用，例如 Shadowrocket、Loon、v2rayN。
+
+**请求路径：** `/sub/{token}/links`
+
+**特性：**
+- 每行一个链接，整体做 Base64 编码
+
 ## 订阅设置
 
 ### 基础配置
@@ -159,6 +198,31 @@ array_unshift($_ENV['Clash_Group_Config']['rules'], 'DOMAIN-SUFFIX,example.com,�
 Docker 站点的 `require` 写 `/app/config/appprofile.example.php`，首次启动生成的文件里已经写好。
 
 只改个别值时照上面写，其余部分会继续随升级更新。给 `$_ENV['SingBox_Config']` 这样的整块重新赋值后，这一块就固定下来，不再更新。后台「系统状态」的「订阅模板」一行列出哪些块和默认模板不同，点「查看差别」能看到具体内容。
+
+Clash 分组里可以决定节点放在哪：`{nodes}` 是全部节点，`{nodes:/香港|HK/i}` 只放名字合得上的，斜杠之间是正则表达式。一个都没合上时，分组里只有 `REJECT`；每个用户都是这样，就是正则写错了。
+
+```php
+$_ENV['Clash_Group_Config']['proxy-groups'][] = [
+    'name' => '香港',
+    'type' => 'url-test',
+    'url' => 'http://cp.cloudflare.com/generate_204',
+    'interval' => 300,
+    'proxies' => ['{nodes:/香港|HK/i}'],
+];
+```
+
+Surge 和 Surfboard 的模板是两个文本文件，默认的在 `resources/subscribe/`。要改就把 `surge.conf`、`surfboard.conf` 复制到 `config/`（Docker 站点是 `/data/sspanel/`）再改，有了这个文件就不再用默认的。模板里可以写：
+
+| 写法 | 换成 |
+|---|---|
+| `$proxies` | 全部节点，每行一个 |
+| `$proxy_group` | 全部节点的名字，用在分组里 |
+| `$subs_link` | 这份订阅的地址 |
+| `$subs_interval` | 后台设置的更新间隔，单位秒 |
+| `$subs_domain` | 订阅的域名 |
+| `$subscribe_info` | 用量和到期时间，用在 `[Panel]` 里 |
+
+V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就能用。
 
 以前安装的裸机站点，`config/appprofile.php` 是示例文件的整份拷贝。升级时会去掉其中从没改过的块，改过的块原样保留，原文件存为 `config/appprofile.php.bak`。
 
@@ -231,7 +295,7 @@ Docker 站点的 `require` 写 `/app/config/appprofile.example.php`，首次启�
 
 1. 打开 V2Ray 客户端
 2. 选择「订阅设置」
-3. 添加订阅链接：`https://your-domain.com/sub/{token}/v2rayjson`
+3. 添加订阅链接：`https://your-domain.com/sub/{token}/v2ray`
 4. 点击更新订阅
 
 ### 通用订阅导入
