@@ -24,6 +24,7 @@ const sidebars = {
         'installation/quick-install',
         'installation/manual-install',
         'installation/docker-install',
+        'installation/migrate-from-v2board',
       ],
     },
     {

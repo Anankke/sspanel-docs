@@ -403,7 +403,7 @@ SSPanel-UIM 通过心跳机制检测节点状态：
 - **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。上游 v0.9.4 要求自定义配置里的 `allow_insecure`、`offset_port_node` 写成字符串，例如 `"allow_insecure": "1"`、`"offset_port_node": "8443"`，写成布尔值或数字会解析失败并继续使用旧配置，面板保存时不会提示。v0.9.4 和 HoshinoNeko 分支的 v0.9.8 都不读 `server_key`，接不了 Shadowsocks 2022 节点，启动时报 `bad key` 退出。
 - **soga**：闭源，对接类型选 `sspanel`。对接 VMess 节点时，要在自定义配置里写 `"alter_id": "0"`，值必须是字符串。不写时 soga 按 2 处理，写成数字 `0` 也不认，用户都连不上。Shadowsocks 2022 节点可以用 soga 对接。
 
-V2bX、v2node、Xboard-Node、ppanel-node 只支持 V2Board、Xboard 或 PPanel 的接口，不能对接 SSPanel-UIM。
+V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Board、Xboard 或 PPanel 的接口，后端里的面板类型照它们自己的写法填，通讯密钥填 `muKey`，节点编号填面板上的节点 ID。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
 
 ### WebAPI 认证
 
