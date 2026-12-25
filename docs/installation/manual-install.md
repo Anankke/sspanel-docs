@@ -212,7 +212,7 @@ Arch Linux 的 Nginx 默认用户是 `http`，不是 `www-data`。后续配置�
 :::tip PHP 版本说明
 SSPanel-UIM 从 26.2.0 起要求 PHP 8.4 或更高版本，8.4 和 8.5 都测试过。本文档用的是 PHP 8.4，想装 8.5 就把下面命令里的 `8.4` 换成 `8.5`。
 
-26.1.0 是最后一个能跑在 PHP 8.2 和 8.3 上的版本。旧站点要先升级到 26.1.0，再换 PHP、升级到 26.2.0，步骤见[常见问题](../troubleshooting/common-issues#升级到-2620)。
+26.1.0 是最后一个能跑在 PHP 8.2 和 8.3 上的版本。旧站点要先升级到 26.1.0，再换 PHP、升级到更新的版本，步骤见[常见问题](../troubleshooting/common-issues#升级到-2640)。
 :::
 
 <Tabs groupId="os">
@@ -480,7 +480,7 @@ EOF
 
 ### 用别的数据库
 
-没有特别的理由就用 MariaDB。要用别的，跳过上面的安装，建好一个空库，装上对应的 PHP 扩展，步骤 7 里在 `.config.php` 多填两项：
+没有特别的理由就用 MariaDB。要用别的，跳过上面的安装，建好一个空库，装上对应的 PHP 扩展，步骤 7 里在 `.config.php` 多填 `db_driver` 和 `db_port` 两项：
 
 | 数据库 | PHP 扩展 | `db_driver` | `db_port` |
 |---|---|---|---|
@@ -508,7 +508,7 @@ EOF
 
 ```bash
 # 添加 Redis 仓库
-curl -fsSL https://packages.redis.io/gpg | gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+curl -fsSL https://packages.redis.io/keys/deb | gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] \
   https://packages.redis.io/deb bookworm main" | tee /etc/apt/sources.list.d/redis.list
 
@@ -529,7 +529,7 @@ systemctl restart redis-server && systemctl enable redis-server
 
 ```bash
 # 添加 Redis 仓库
-curl -fsSL https://packages.redis.io/gpg | gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+curl -fsSL https://packages.redis.io/keys/deb | gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] \
   https://packages.redis.io/deb $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/redis.list
 
@@ -956,9 +956,6 @@ fi
 
 # 执行数据库迁移（初始化全新数据库）
 php xcat Migration new
-
-# 更新到最新数据库版本
-php xcat Migration latest
 
 # 导入配置项
 php xcat Tool importSetting

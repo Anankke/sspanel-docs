@@ -31,3 +31,8 @@
   --ifm-navbar-background-color: #0d0d0d;
   --ifm-footer-background-color: #0d0d0d;
 }
+
+/* Keeps a narrow first column from breaking after every character on phones. */
+.markdown table th {
+  white-space: nowrap;
+}

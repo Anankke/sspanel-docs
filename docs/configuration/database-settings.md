@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # 数据库配置管理
 
-SSPanel-UIM 使用数据库存储系统配置，所有配置项都保存在 `config` 表中。本文档介绍如何管理和使用这些配置。
+SSPanel-UIM 使用数据库存储系统配置，在后台「设置」里能改的配置项都保存在 `config` 表中。本文档介绍如何管理和使用这些配置。
 
 ## 数据表结构
 
@@ -14,7 +14,7 @@ SSPanel-UIM 使用数据库存储系统配置，所有配置项都保存在 `con
 |--------|------|------|
 | `id` | bigint(20) unsigned | 主键，自增 |
 | `item` | varchar(255) | 配置项名称（使用下划线命名） |
-| `value` | varchar(2048) | 配置项的值 |
+| `value` | text | 配置项的值 |
 | `class` | varchar(16) | 配置分类（默认为空字符串） |
 | `is_public` | tinyint(1) unsigned | 是否为公开参数（0或1） |
 | `type` | varchar(16) | 值类型：'string'、'int'、'bool'、'array' |
@@ -39,7 +39,7 @@ $limit = Config::obtain('ticket_limit'); // 返回 int
 $gateways = Config::obtain('payment_gateway'); // 返回 array
 ```
 
-配置项不存在时，`obtain()` 返回空字符串 `''`。
+表里没有这个配置项时，`obtain()` 返回 `config/settings.json` 中的默认值；那里也没有，就返回空字符串 `''`。
 
 ### 获取分类下的所有配置
 
@@ -106,9 +106,9 @@ Config 模型会根据 `type` 字段自动进行类型转换：
 | `array` | JSON 字符串 | array | `["stripe", "paypal"]` |
 
 ### 重要提示
-- **数组自动处理**：使用 `set()` 方法时，数组会自动进行 JSON 编码；使用 `obtain()` 时用 `json_decode()` 解码，JSON 数组得到 PHP 数组。存成 JSON 对象的值会解码为 stdClass，而 `obtain()` 的返回类型不包含对象，读取时会抛出 `TypeError`，因此 `array` 类型只存 JSON 数组
+- **数组自动处理**：使用 `set()` 方法时，数组会自动进行 JSON 编码；使用 `obtain()` 时解码成 PHP 数组。最外层是 JSON 对象的值也得到数组，里面嵌套的对象是 stdClass
 - **布尔值存储**：布尔值在数据库中存储为字符串 "0" 或 "1"
-- **类型转换**：配置项存在时按 `type` 字段转换；不存在时返回 `''`
+- **类型转换**：按 `type` 字段转换，两处都没有的配置项返回 `''`
 
 ## 配置分类
 
@@ -117,7 +117,6 @@ SSPanel 使用 `class` 字段对配置进行分类管理，常见的分类包括
 - `billing`: 计费相关配置
 - `captcha`: 验证码相关配置  
 - `cron`: 定时任务配置
-- `db`: 数据库相关配置
 - `email`: 邮件相关配置
 - `feature`: 功能开关配置
 - `im`: 即时通讯配置
@@ -126,6 +125,7 @@ SSPanel 使用 `class` 字段对配置进行分类管理，常见的分类包括
 - `reg`: 注册相关配置
 - `subscribe`: 订阅相关配置
 - `support`: 客服支持配置
+- `site`、`account`、`node`、`limit`、`template`、`download`: 后台「设置 → 站点」各标签页的配置，依次是站点、账户、节点、请求限制、订阅、客户端下载
 
 ## 安全建议
 
@@ -136,21 +136,25 @@ SSPanel 使用 `class` 字段对配置进行分类管理，常见的分类包括
 
 ## 示例：添加新配置项
 
-数据库中的配置项以 `config/settings.json` 为准。`php xcat Tool importSetting` 会添加文件中新增的配置项、按文件更新已有配置项的 `class` 和 `is_public`，并删除文件中没有的配置项。直接用 SQL 插入的配置项会在下次运行该命令时被删除，每次升级都会运行这个命令。
+数据库中的配置项以 `config/settings.json` 和站点自己的 `local/settings.json` 为准。`php xcat Tool importSetting` 会添加文件中新增的配置项、按文件更新已有配置项的 `class`、`type` 和 `is_public`，并删除两个文件中都没有的配置项。直接用 SQL 插入的配置项会在下次运行该命令时被删除，每次升级都会运行这个命令。
 
-新增配置项时，在 `config/settings.json` 中加入一项：
+`config/settings.json` 会被升级覆盖，站点自己的配置项写在 `local/settings.json` 里，格式相同，是一个数组：
 
 ```json
-{
-    "item": "custom_feature_enabled",
-    "value": "0",
-    "class": "feature",
-    "is_public": 0,
-    "type": "bool",
-    "default": "0",
-    "mark": "自定义功能开关"
-}
+[
+    {
+        "item": "custom_feature_enabled",
+        "value": "0",
+        "class": "site",
+        "is_public": 0,
+        "type": "bool",
+        "default": "0",
+        "mark": "自定义功能开关"
+    }
+]
 ```
+
+`class` 写 `site`、`account`、`node`、`limit`、`template` 或 `download`，配置项就出现在后台「设置 → 站点」对应的标签页里，`mark` 是页面上显示的名字。不要写成其他设置页的分类，否则那一页会保存失败。
 
 然后运行：
 
@@ -160,12 +164,9 @@ php xcat Tool importSetting
 
 ## 常见问题
 
-### 1. value 字段长度限制
+### 1. 长度限制
 
-`value` 和 `default` 字段最大长度为 2048 字符。如需存储更大的配置，考虑：
-- 将配置拆分为多个项
-- 使用文件存储，配置中仅保存文件路径
-- 修改数据库字段类型为 TEXT
+`default` 字段最多 2048 个字符。`value` 字段是 text 类型，在 MariaDB 和 MySQL 上最多 64 KB。
 
 ### 2. 配置不生效
 
@@ -181,4 +182,3 @@ php xcat Tool importSetting
 2. 对于重要配置的修改，建议先备份数据库
 3. 避免直接修改数据库，尽量通过管理面板或 API 进行配置管理
 4. 定期检查未使用的配置项，保持配置表的整洁
-5. 大型数组配置要注意 2048 字符的限制

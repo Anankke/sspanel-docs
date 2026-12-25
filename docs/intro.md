@@ -14,7 +14,7 @@ tags: [installation, deployment, proxy, panel]
 
 SSPanel-UIM 是一个基于 PHP 的代理服务管理面板，具有以下特点：
 
-- **多协议支持**：支持 Shadowsocks、Shadowsocks 2022、VMess、VLESS、Trojan、TUIC、Hysteria2 协议
+- **多协议支持**：支持 Shadowsocks、Shadowsocks 2022、VMess、VLESS、Trojan、TUIC、Hysteria2、AnyTLS、Mieru 协议
 - **用户管理**：完善的用户注册、订阅、流量统计系统
 - **节点管理**：按用户等级和分组分配节点，统计节点流量与在线状态
 - **财务系统**：支持多种支付方式、套餐管理、佣金系统
@@ -45,4 +45,7 @@ SSPanel-UIM 是一个基于 PHP 的代理服务管理面板，具有以下特点
 
 ## 安装方式
 
-目前 SSPanel-UIM 只能手动安装，步骤见[手动安装指南](./installation/manual-install)，覆盖 Ubuntu、Debian、CentOS、Arch Linux 等系统。
+- [Docker 部署](./installation/docker-install)：用官方镜像和 `docker compose` 部署在一台服务器上
+- [手动安装](./installation/manual-install)：覆盖 Ubuntu、Debian、CentOS、Arch Linux 等系统
+
+已经在用 V2Board 或 Xboard 的，见[从 V2Board、Xboard 迁移](./installation/migrate-from-v2board)。升级已有的站点，见[升级到 26.4.0](./troubleshooting/common-issues#升级到-2640)。

@@ -8,7 +8,7 @@ tags: [configuration, email, smtp, mail-service]
 
 # 邮件配置
 
-SSPanel-UIM 支持多种邮件发送方式，包括 SMTP、SendGrid、Mailgun、AWS SES、Resend 等。邮件配置通过管理面板进行管理。邮件驱动的初始值是 `none`，选定驱动之前面板不会发送任何邮件。
+SSPanel-UIM 支持多种邮件发送方式，包括 SMTP、SendGrid、Mailgun、AWS SES、Resend、Mailkube 等。邮件配置通过管理面板进行管理。邮件驱动的初始值是 `none`，选定驱动之前面板不会发送任何邮件。
 
 ## 邮件功能用途
 
@@ -68,6 +68,7 @@ SSPanel-UIM 支持以下邮件服务（在管理面板的邮件设置中选择�
 - **启用 SSL/TLS**：一个开关；开启后端口为 587 时使用 STARTTLS，其他端口使用 SSL
 - **发件人邮箱**：发送邮件的地址
 - **发件人名称**：显示的发件人名称
+- **Reply-To**：用户回信寄到的地址，留空时回信寄到发件人邮箱
 
 ### SendGrid
 
@@ -143,6 +144,12 @@ Mailchimp 的事务性邮件服务。
 - **API Key**：Resend API Key
 - **发件人邮箱**：在 Resend 中已验证域名下的发件地址
 
+### Mailkube
+
+**配置项说明：**
+- **API Key**：Mailkube API Key
+- **From**：发件地址
+
 ## 邮件相关设置
 
 除了邮件驱动配置外，还有以下相关设置：
@@ -212,6 +219,7 @@ Mailchimp 的事务性邮件服务。
 2. **定时处理**
    - 需要配置定时任务每5分钟运行一次
    - 队列处理器会批量发送待发邮件
+   - 发送失败的邮件自动重试，间隔逐次加长，满 24 小时仍未发出就丢弃
 
 3. **查看队列状态**
    ```sql
@@ -224,7 +232,7 @@ Mailchimp 的事务性邮件服务。
 
 ### 日志查看
 
-SSPanel-UIM 的邮件发送情况主要通过以下方式查看：
+发送失败的原因写进后台「日志 → 系统日志」。「系统状态」的「发信」一行显示队列里有多少封、是不是一直失败。在服务器上还可以这样看：
 
 ```bash
 # 1. 查看定时任务输出（如果配置了日志重定向）
@@ -237,8 +245,8 @@ tail -f /var/log/php8.4-fpm.log
 cd /var/www/sspanel && php xcat Cron
 ```
 
-:::warning 注意
-SSPanel-UIM 默认没有应用级日志文件，邮件发送状态主要通过定时任务的控制台输出查看。建议在 crontab 中配置输出重定向来保存日志。
+:::info 说明
+SSPanel-UIM 没有日志文件，每一封邮件的发送情况只在定时任务的控制台输出里。需要的话在 crontab 中配置输出重定向来保存。
 :::
 
 ## 定时任务配置

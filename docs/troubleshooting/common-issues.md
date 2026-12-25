@@ -274,6 +274,7 @@ mariadb -u sspanel -p sspanel < ../sspanel-before-26.4.0.sql
 需要检查或动手的：
 
 - **PayPal** 在 26.4.0 中不可用，启用了的请在「设置 → 财务」关掉
+- **易支付（EPay）**：付款改成跳到网关自己的收银台页，只给二维码的通道也能付。后台不用改，但网关要开着 `submit.php`（页面跳转支付）。升级后每种支付方式点一次，看到收银台就行，不用真付
 - **站点设置**：站点名称、主题、登录绑定、请求限制、GeoIP、客户端下载等设置从 `.config.php` 搬到了后台「设置 → 站点」，值会自动带过去。以后改 `.config.php` 里的旧键不起作用，自己写的代码要改用 `App\Models\Config::obtain()` 读取
 - **sing-box**：默认模板需要 sing-box 1.14.0 及以上版本，请用旧版客户端的用户更新。改过 `SingBox_Config` 的站点沿用自己的模板
 - **V2Ray JSON**：在 `config/appprofile.php` 里改过 `V2RayJson_Config` 的，照新的 `config/appprofile.example.php` 重新改一遍
@@ -281,7 +282,7 @@ mariadb -u sspanel -p sspanel < ../sspanel-before-26.4.0.sql
 - **客户端下载**：用 R2 提供下载的，运行一次 `php xcat ClientDownload`
 - **等级到期时的流量**：「设置 → 站点 → 账户」的「等级到期时把流量重置为（GB），小于 0 时不重置」填了负数的，到期后已用流量现在会保留。想清零就填 0 或更大的数
 - **自己写的代码**：直接改 `is_banned` 的，改用 `App\Services\AccountStanding`；直接改订单、账单的，改用 `App\Services\Purchase\Purchase`；直接改等级、流量的，改用 `App\Services\Entitlement`
-- **外部监控**：升级后第一轮定时任务跑完之前，`/healthz` 返回 503
+- **系统状态和外部监控**：升级后第一轮定时任务跑完之前（最多五分钟），「系统状态」里的定时任务是红的，`/healthz` 返回 503。Docker 部署不用自己加 crontab
 - **备份**不会自动删除，请自己清理旧的
 
 用起来和以前不一样的：
@@ -292,7 +293,7 @@ mariadb -u sspanel -p sspanel < ../sspanel-before-26.4.0.sql
 - 部分支付的订单满一天没有付清会自动取消，抵掉的余额退回，以前积下的也一样
 - 邮箱地址一律存成小写
 - 后台的列表改成一页一页加载
-- 用户中心不再列出 V2Ray JSON 订阅，要用的在订阅地址后面加 `/v2rayjson`
+- 用户中心和机器人不再列出 V2Ray JSON 和 JSON 两种地址，要用的在订阅地址后面加 `/v2rayjson` 或 `/json`
 - CSS 和 JS 文件的地址末尾带 `?v=`。用 CDN 的站点，缓存键里要保留查询字符串
 
 ### 升级到 26.3.0

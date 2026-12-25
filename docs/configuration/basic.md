@@ -53,18 +53,21 @@ $_ENV['debug'] = false;
 
 ## 数据库配置
 
-SSPanel-UIM 支持 MySQL 8.0+ 或 MariaDB 10.11+。
+SSPanel-UIM 支持 MariaDB 10.11+（推荐）、MySQL 8.4+、PostgreSQL 15+、SQLite 3.35+ 和 SQL Server 2019+，各要什么 PHP 扩展、有什么限制见[用别的数据库](../installation/manual-install#用别的数据库)。
 
 ### 基础数据库配置
 
 ```php
+// 数据库类型，可选 mariadb、mysql、pgsql、sqlite、sqlsrv
+$_ENV['db_driver'] = 'mariadb';
+
 // 数据库连接方式（二选一）
 // 使用主机名/IP
 $_ENV['db_host'] = 'localhost';
 // 或使用 Unix Socket
 $_ENV['db_socket'] = '';
 
-// 数据库名称
+// 数据库名称，用 SQLite 时填数据库文件的绝对路径，其余几项不用填
 $_ENV['db_database'] = 'sspanel';
 
 // 数据库用户名
@@ -148,7 +151,7 @@ GeoIP2 用于识别用户的地理位置信息，需要 MaxMind 账户 ID 和 Li
 :::info 说明
 - 免费的 GeoLite2 数据库每周更新一次
 - 代码仓库自带一份数据库，存储在 `storage/GeoLite2-City/GeoLite2-City.mmdb` 和 `storage/GeoLite2-Country/GeoLite2-Country.mmdb`
-- 没有填许可证密钥时，面板不查询 IP 位置，统一显示 `GeoIP2 service not configured`
+- 没有填许可证密钥时，面板不查询 IP 位置，各页面也不显示「IP 归属地」一栏
 :::
 
 :::tip 更新数据库
@@ -163,7 +166,7 @@ php xcat Tool updateGeoIP2
 
 ### 登录安全
 
-在后台「设置 → 站点 → 账户」修改：登录状态和 IP 绑定、登录状态和设备绑定（默认都开启），以及勾选「记住此设备」后保持登录的天数（默认 7 天）。
+在后台「设置 → 站点 → 账户」修改：登录状态和 IP 绑定、登录状态和设备绑定（新装的站默认都关闭，从旧版本升级的站沿用原来的值），以及勾选「记住此设备」后保持登录的天数（默认 7 天）。
 
 ### HTTPS 强制
 

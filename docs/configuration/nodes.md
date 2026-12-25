@@ -16,12 +16,14 @@ SSPanel-UIM 当前支持以下节点类型：
 
 | 类型值 | 协议名称 | 说明 |
 |-------|---------|------|
-| 0 | Shadowsocks | 传统 Shadowsocks 协议 |
-| 1 | Shadowsocks2022 | 新版 Shadowsocks 协议 |
+| 0 | Shadowsocks | 每个用户一个端口的 Shadowsocks |
+| 1 | Shadowsocks（单端口） | 所有用户共用一个端口，用 Shadowsocks 2022 或 AEAD 加密方式 |
 | 2 | TUIC | 基于 QUIC 的新协议 |
 | 11 | Vmess | V2Ray 的 VMess 协议 |
 | 14 | Trojan | Trojan 协议 |
 | 15 | Hysteria 2 | 基于 QUIC 的 Hysteria 2 协议 |
+| 16 | AnyTLS | 基于 TLS 的 AnyTLS 协议 |
+| 17 | Mieru | Mieru 协议，只有 mihomo 内核的客户端能用 |
 
 VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 `enable_vless` 后，订阅按 VLESS 输出，见下文「VLESS」。
 
@@ -30,8 +32,8 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 ### 进入节点管理
 
 1. 登录管理后台
-2. 导航到 **节点管理** → **节点列表**
-3. 点击 **添加节点**
+2. 导航到 **管理** → **节点**
+3. 点击 **创建**
 
 ### 基础信息
 
@@ -41,7 +43,8 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 | 连接地址 | 节点域名或 IP | node.example.com |
 | 流量倍率 | 流量计算倍率 | 1.0 |
 | 接入类型 | 选择协议类型 | Trojan |
-| 显示此节点 | 是否向用户显示 | ✓ |
+| 落地节点 | 只有中转入口才选，它的流量由落地节点上报，按落地节点的倍率计费 | 无 |
+| 显示此节点 | 是否在用户页和订阅中显示。关掉以后，已经拿到配置的用户还能连，流量照记；要停掉节点，请停节点上的程序 | ✓ |
 
 ### 自定义配置
 
@@ -65,19 +68,20 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 | 最小倍率时间 | 达到最小倍率的时间点（24小时制） | 7 |
 
 :::tip 动态倍率说明
-- 最大倍率时间不能早于最小倍率时间
+- 最大倍率时间必须大于最小倍率时间，否则不生效
 - Logistic：使用逻辑斯蒂曲线平滑过渡
 - Linear：使用线性计算
 :::
 
 ### 其他信息
 
-#### 权限设置
+#### 权限与次序
 
 | 字段 | 说明 | 示例 |
 |-----|------|------|
-| 等级 | 限制访问的用户等级（同时影响排序） | 0 |
-| 组别 | 节点所属分组 ID | 0 |
+| 次序 | 显示次序，小的在前，可以填负数 | 0 |
+| 等级 | 用户等级不低于它才能用这个节点，可以填负数 | 0 |
+| 组别 | 节点所属分组 ID，0 为所有分组可用 | 0 |
 
 #### 流量设置
 
@@ -89,8 +93,10 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 
 :::info 节点显示顺序
 用户订阅中的节点按以下规则排序：
-1. 首先按节点等级（node_class）从小到大排序
-2. 同等级节点按名称（name）字母顺序排序
+1. 首先按「次序」从小到大排序
+2. 次序相同的节点按名称排序
+
+用户中心的节点页先按节点等级分开，同一等级里照上面的规则。
 :::
 
 ## 端口偏移配置
@@ -114,7 +120,7 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 
 :::warning 注意
 - **Shadowsocks**：不支持端口偏移，始终使用用户分配的端口
-- **其他协议**（Shadowsocks2022、TUIC、Vmess、Trojan）：支持端口偏移
+- **其他协议**：都支持端口偏移
 :::
 
 ### 典型使用场景
@@ -142,7 +148,7 @@ iptables -t nat -A PREROUTING -p tcp --dport 443 -j DNAT --to-destination 落地
 
 ### Shadowsocks 节点配置
 
-#### 基础 Shadowsocks
+#### Shadowsocks
 
 自定义配置 JSON：
 
@@ -154,7 +160,7 @@ iptables -t nat -A PREROUTING -p tcp --dport 443 -j DNAT --to-destination 落地
 }
 ```
 
-#### Shadowsocks2022
+#### Shadowsocks（单端口）
 
 自定义配置 JSON：
 
@@ -162,12 +168,14 @@ iptables -t nat -A PREROUTING -p tcp --dport 443 -j DNAT --to-destination 落地
 {
   "offset_port_user": 443,  // 用户连接端口（可选）
   "offset_port_node": 8443,  // 备用端口（可选）
-  "method": "2022-blake3-aes-256-gcm",  // 加密方法
-  "server_key": "base64_encoded_key",   // 服务器密钥
+  "method": "2022-blake3-aes-256-gcm",  // 加密方式
+  "server_key": "base64_encoded_key",   // 服务器密钥，用 Shadowsocks 2022 时填写
   "udp": true,           // 是否启用 UDP
   "uot": false           // UDP over TCP
 }
 ```
+
+`method` 可以是 Shadowsocks 2022 的加密方式，也可以是 `aes-128-gcm`、`aes-256-gcm`、`chacha20-ietf-poly1305`。
 
 生成服务器密钥：
 ```bash
@@ -189,7 +197,7 @@ openssl rand -base64 32  # 用于 aes-256-gcm
   "network": "tcp",          // 传输协议：tcp, ws, h2, http, grpc, httpupgrade
   "host": "",               // 伪装域名/SNI
   "allow_insecure": false,  // 是否允许不安全连接（TLS 时有效）
-  "udp": true               // 是否启用 UDP，仅 Clash 订阅使用
+  "udp": true               // 是否启用 UDP
 }
 ```
 
@@ -255,7 +263,7 @@ openssl rand -base64 32  # 用于 aes-256-gcm
   "host": "cdn.example.com",    // SNI
   "allow_insecure": false,  // 是否允许不安全连接
   "mux": false,            // 是否启用多路复用，仅 Trojan 订阅链接使用
-  "udp": true              // 是否启用 UDP，仅 Clash 订阅使用
+  "udp": true              // 是否启用 UDP
 }
 ```
 
@@ -298,7 +306,7 @@ openssl rand -base64 32  # 用于 aes-256-gcm
 ```
 
 :::info TUIC 支持
-TUIC 节点只出现在 sing-box 订阅和 Clash 订阅中，Clash 需要使用 Clash.Meta 内核。两者都按 TUIC v5 生成。
+TUIC 节点出现在 Clash、sing-box、Surge 订阅和[全部节点的链接](./subscription#14-全部节点的链接)中，都按 TUIC v5 生成。Clash 需要使用 mihomo（Clash.Meta）内核。
 :::
 
 ### VLESS
@@ -319,9 +327,11 @@ TUIC 节点只出现在 sing-box 订阅和 Clash 订阅中，Clash 需要使用 
 ```
 
 - 开启 REALITY 时，面板从私钥推出公钥写进订阅，需要 PHP 的 sodium 扩展，缺少时该节点不出现在订阅中
-- `enable_reality` 与 `security` 互相矛盾的组合在保存时会被拒绝
+- `offset_port_node` 必须填写，`enable_reality` 与 `security` 互相矛盾的组合在保存时会被拒绝
+- `flow` 为 `xtls-rprx-vision` 时，`network` 必须是 `tcp`，并开启 TLS 或 REALITY，开了 VLESS 加密的除外
+- VLESS 加密把 `xray vlessenc` 打印的一对值填进 `vless_decryption` 和 `vless_encryption`，开了以后节点不出现在 sing-box 和 Quantumult X 订阅中
 - 节点后端是 Xray-core 26.9 及以上版本时，在自定义配置中加 `"reality_x25519mlkem768": true`，Clash 订阅才能连上；旧版本后端不要加
-- 2026 年 11 月实测：同一个 Xray-core 26.10 后端、同一份节点配置，mihomo v1.19.34 能连通，sing-box 1.14.4 的 REALITY 连接不通；sing-box 1.14.4 连 XrayR v0.9.4 能通。面板没有对应的配置项
+- sing-box 1.14.4 连 Xray-core 26.10 后端的 REALITY 不通，1.14.11 能通，请用户更新客户端
 - V2Ray JSON 订阅不包含 VLESS 节点；`network` 为 `xhttp` 的节点不进 sing-box 订阅
 
 ### Hysteria2 节点配置
@@ -352,7 +362,43 @@ TUIC 节点只出现在 sing-box 订阅和 Clash 订阅中，Clash 需要使用 
 - 在 `finalmask.udp` 中加入 `{"type": "salamander", "settings": {"password": "混淆密码"}}` 即开启 salamander 混淆
 - `finalmask.quicParams` 中的 `brutalUp`、`brutalDown` 作为带宽写进订阅
 - 自定义配置缺少 `hysteria2` 对象时，该节点不出现在订阅中
-- Hysteria2 节点出现在 Clash、sing-box、V2Ray 订阅和 `/hysteria2` 订阅中，不出现在 V2Ray JSON 订阅中
+- Hysteria2 节点出现在 Clash、sing-box、Surge、V2Ray 订阅和 `/hysteria2` 订阅中，不出现在 V2Ray JSON 订阅中
+
+### AnyTLS 节点配置
+
+节点类型选 AnyTLS 后，自定义配置会自动填入以下模板：
+
+```json
+{
+  "offset_port_node": "443",
+  "offset_port_user": "443",
+  "host": "",
+  "allow_insecure": false
+}
+```
+
+- 用户以自己的 UUID 作为 AnyTLS 密码
+- 客户端需要 mihomo 1.19.3 或 sing-box 1.12 及以上版本，更旧的会整份订阅加载失败
+- AnyTLS 节点出现在 Clash、sing-box、V2Ray、Surge、Surfboard 和 Quantumult X 订阅中；用 VLESS 的写法开启 REALITY 后，只出现在 sing-box 订阅中
+
+### Mieru 节点配置
+
+节点类型选 Mieru 后，自定义配置会自动填入以下模板：
+
+```json
+{
+  "offset_port_node": "443",
+  "offset_port_user": "443",
+  "transport": "TCP",
+  "multiplexing": "MULTIPLEXING_LOW",
+  "traffic_pattern": ""
+}
+```
+
+- 用户以自己的 UUID 作为用户名和密码
+- `transport` 可以是 `TCP` 或 `UDP`，后端是 soga 时只能用 `TCP`
+- 客户端需要 mihomo 1.19.0 及以上版本，更旧的会整份订阅加载失败
+- Mieru 节点只出现在 Clash 订阅中
 
 ## 节点监控
 
@@ -360,7 +406,7 @@ TUIC 节点只出现在 sing-box 订阅和 Clash 订阅中，Clash 需要使用 
 
 SSPanel-UIM 通过心跳机制检测节点状态：
 - 心跳超过 600 秒判定为离线
-- 节点后端每次成功请求 `GET /mod_mu/users` 时，面板更新该节点的心跳时间
+- 节点后端每次成功拉取用户列表时，面板更新该节点的心跳时间。中转入口的心跳跟着落地节点
 
 ### 离线检测配置
 
@@ -383,7 +429,7 @@ SSPanel-UIM 通过心跳机制检测节点状态：
 
 ### IP 自动更新
 
-系统会自动通过 DNS 解析更新节点 IP 地址，确保域名变更时节点配置保持正确。
+系统会自动通过 DNS 解析更新节点 IP 地址，确保域名变更时节点配置保持正确。连接地址指向中转机的节点，要在「设置 → 其他设置 → 节点」关闭「由连接地址解析节点 IP」，再在节点编辑页填写机器的真实 IP，否则[来源 IP 核对](#webapi-认证)会拒绝它。
 
 ## 节点后端配置
 
@@ -392,18 +438,18 @@ SSPanel-UIM 通过心跳机制检测节点状态：
 面板不包含节点后端。节点服务器上要运行一个支持 SSPanel-UIM WebAPI 的后端程序，WebAPI 即面板的 `/mod_mu` 接口：
 
 - **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。上游 v0.9.4 要求自定义配置里的 `allow_insecure`、`offset_port_node` 写成字符串，例如 `"allow_insecure": "1"`、`"offset_port_node": "8443"`，写成布尔值或数字会解析失败并继续使用旧配置，面板保存时不会提示。v0.9.4 和 HoshinoNeko 分支的 v0.9.8 都不读 `server_key`，接不了 Shadowsocks 2022 节点，启动时报 `bad key` 退出。
-- **soga**：闭源，对接类型选 `sspanel`。对接 VMess 节点时，要在自定义配置里写 `"alter_id": "0"`，值必须是字符串。不写时 soga 按 2 处理，写成数字 `0` 也不认，用户都连不上。Shadowsocks 2022 节点可以用 soga 对接。
+- **soga**：闭源，对接类型可以选 `soga-v1` 或 `sspanel`。VLESS、Hysteria2、AnyTLS、Mieru 节点要选 `soga-v1`，TUIC 和每个用户一个端口的 Shadowsocks 不能选它。选 `sspanel` 对接 VMess 节点时，要在自定义配置里写 `"alter_id": "0"`，值必须是字符串。不写时 soga 按 2 处理，写成数字 `0` 也不认，用户都连不上。Shadowsocks 2022 节点可以用 soga 对接。
 
-V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Board、Xboard 或 PPanel 的接口，后端里的面板类型照它们自己的写法填，通讯密钥填 `muKey`，节点编号填面板上的节点 ID。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
+V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Board、Xboard 或 PPanel 的接口，后端里的面板类型照它们自己的写法填，通讯密钥填 `muKey`，节点编号填面板上的节点 ID。它们的接口不支持 TUIC 和每个用户一个端口的 Shadowsocks。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
 
 ### WebAPI 认证
 
 后端请求 `/mod_mu` 接口时用 `key` 参数携带 `muKey`。下列条件任一不满足，面板都返回 401 `Invalid request.`：
 
 - 后台「设置 → 站点 → 节点」里的「开启节点接口（WebAPI）」已开启
-- `key` 等于 `$_ENV['muKey']`
+- `key` 等于 `$_ENV['muKey']`，或者是用 `php xcat NodeCredential` 给这个节点签发的密钥
 - `https://` 加上请求的 Host 头，与 `$_ENV['webAPIUrl']` 完全相同，`webAPIUrl` 默认等于 `baseUrl`。后端里填写的面板地址，域名和端口都要与 `webAPIUrl` 一致
-- 同一页的「核对节点接口请求的来源 IP」开启时，请求来源 IP 必须是某个节点的 IPv4 或 IPv6 地址，`127.0.0.1` 和 `::1` 不受此限制
+- 同一页的「核对节点接口请求的来源 IP」开启时，请求来源 IP 必须是某个节点的 IPv4 或 IPv6 地址，`127.0.0.1` 和 `::1` 不受此限制。只有这一条不满足时，返回的是 `Invalid request IP.`
 
 在 `config/.config.php` 中：
 
@@ -420,7 +466,7 @@ $_ENV['muKey'] = 'ChangeToRandomString';
 
 #### UDP 支持
 
-`udp` 只在 Clash 订阅的 Shadowsocks、Shadowsocks 2022、VMess、Trojan 节点中生效：
+`udp` 在 Clash、Surge、Surfboard 和 Quantumult X 订阅中生效：
 
 ```json
 {
@@ -430,7 +476,7 @@ $_ENV['muKey'] = 'ChangeToRandomString';
 
 #### 多路复用（Mux）
 
-`mux` 只作为 `trojan://` 链接的 `mux` 参数写入 Trojan 订阅，其他订阅格式不读取：
+`mux` 只作为 `trojan://` 链接的 `mux` 参数写入，其他订阅格式不读取：
 
 ```json
 {
@@ -528,9 +574,9 @@ sysctl -p
 ### 节点离线
 
 1. 检查节点后端是否正常运行
-2. 验证节点密码是否正确
+2. 核对后端里填的面板地址、通讯密钥和节点 ID，见 [WebAPI 认证](#webapi-认证)
 3. 检查防火墙规则
-4. 查看节点心跳时间
+4. 在用户中心的「节点」页看节点是否在线
 
 ### 流量统计异常
 
@@ -542,7 +588,7 @@ sysctl -p
 
 1. 确认用户等级满足节点要求
 2. 检查节点分组权限
-3. 验证节点状态（是否隐藏）
+3. 检查节点流量是否用尽，用尽后节点会断开所有用户
 4. 查看速度限制设置
 5. 检查端口偏移计算是否正确
 6. 验证自定义配置 JSON 格式
@@ -565,5 +611,5 @@ sysctl -p
 1. **合理设置流量倍率**：根据节点成本和质量调整
 2. **使用节点分组**：方便管理不同等级的节点
 3. **定期监控节点状态**：及时发现和处理问题
-4. **保护节点密码**：定期更换，避免泄露
+4. **保护通讯密钥**：不要泄露 `muKey`
 5. **优化节点配置**：根据实际使用情况调整参数

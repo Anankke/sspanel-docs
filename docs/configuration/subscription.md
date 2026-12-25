@@ -23,15 +23,17 @@ https://your-domain.com/sub/{token}/{subtype}
 SSPanel-UIM 支持多种订阅格式，满足不同客户端的需求。
 
 :::warning 格式启用配置
-部分订阅格式需要在管理后台的「订阅设置」中启用。这些是数据库设置，不在 `.config.php` 中：
+部分订阅格式在后台「设置 → 订阅」中开关，默认都开启：
 - Shadowsocks 格式需要启用 `enable_ss_sub`，包括 ss、sip002、sip008
 - V2Ray 格式需要启用 `enable_v2_sub`
 - Trojan 格式需要启用 `enable_trojan_sub`
+
+关掉的格式，[全部节点的链接](#14-全部节点的链接)里也不再给。
 :::
 
 ### 1. JSON 格式
 
-JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量用量，以及 sing-box 和 Clash 订阅地址。不包含节点列表。
+JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量用量，以及 sing-box、Clash 和 Hysteria2 订阅地址。不包含节点列表。
 
 **请求路径：** `/sub/{token}/json`
 
@@ -55,7 +57,7 @@ JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量
 
 **特性：**
 - JSON 格式输出
-- 包含 Shadowsocks、Shadowsocks 2022、TUIC、VMess、VLESS、Trojan、Hysteria2 节点，`network` 为 `xhttp` 的 VLESS 节点除外
+- 包含 Shadowsocks、Shadowsocks 2022、TUIC、VMess、VLESS、Trojan、Hysteria2、AnyTLS 节点，`network` 为 `xhttp` 或开了 VLESS 加密的 VLESS 节点除外
 - VMess 节点只在自定义配置写了 `"security": "tls"` 时开启 TLS，见[节点配置](./nodes#vmess-节点配置)
 
 :::info sing-box 版本
@@ -69,12 +71,12 @@ JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量
 **请求路径：** `/sub/{token}/v2ray`
 
 **特性：**
-- 每行一个链接：VMess 节点为 Base64 编码的 vmess:// 链接，开启 VLESS 的节点为 vless:// 链接，Hysteria2 节点为 hysteria2:// 链接
+- 每行一个链接：VMess 节点为 Base64 编码的 vmess:// 链接，开启 VLESS 的节点为 vless:// 链接，Hysteria2 节点为 hysteria2:// 链接，AnyTLS 节点为 anytls:// 链接
 - 需要在订阅设置中启用 `enable_v2_sub`
 
 ### 5. V2RayJson 格式
 
-[v2fly](https://github.com/v2fly/v2ray-core) 的 V2Ray 5 的整份配置，用 `v2ray run -c <文件> -format jsonv5` 运行。v2rayN、v2rayNG 等以 Xray 为内核的客户端读不了，请用通用订阅或 V2Ray 格式。
+[v2fly](https://github.com/v2fly/v2ray-core) 的 V2Ray 5 的整份配置，用 `v2ray run -c <文件> -format jsonv5` 运行。v2rayN、v2rayNG 等以 Xray 为内核的客户端读不了，请用通用订阅或 V2Ray 格式。用户中心不列出它，要用的人自己按下面的路径填。
 
 **请求路径：** `/sub/{token}/v2rayjson`
 
@@ -169,6 +171,7 @@ Hysteria2 节点的 URI 列表。
 
 **特性：**
 - 每行一个链接，整体做 Base64 编码
+- Mieru 节点没有分享链接，不在里面
 
 ## 订阅设置
 
@@ -252,7 +255,7 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
 - 节点分组权限
 - 节点流量未超过节点流量上限
 
-节点离线不会被筛掉，仍会出现在订阅中。
+节点离线不会被筛掉，仍会出现在订阅中。节点的先后见[节点显示顺序](./nodes#权限与次序)。
 
 ## 订阅响应信息
 
@@ -289,7 +292,7 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
 1. 打开 Clash 客户端
 2. 点击「配置」→「托管配置」
 3. 添加订阅链接：`https://your-domain.com/sub/{token}/clash`
-4. 设置更新间隔（建议 24 小时）
+4. 更新间隔由面板给出，在后台「设置 → 订阅」修改，默认 6 小时
 
 ### V2Ray 配置
 
@@ -345,11 +348,11 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
 
 ## 订阅日志
 
-订阅日志功能可以在管理后台的"功能设置"中配置：
+订阅日志在后台「设置 → 其他设置 → 用户日志」中配置：
 
 ### 配置项
 
-- **订阅日志**：启用后系统会记录所有订阅请求
+- **启用订阅日志**：启用后系统会记录所有订阅请求，默认关闭
 - **订阅日志保留天数**：自动清理超过指定天数的日志（默认 7 天）
 
 ### 记录内容
@@ -363,7 +366,7 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
 
 ### 查看日志
 
-用户可以在用户面板查看自己的订阅日志，了解：
+用户可以在用户中心的「账户信息」页查看自己最近 10 次的订阅记录，了解：
 - 订阅被使用的设备和客户端
 - 异常的访问记录
 - 订阅使用频率
