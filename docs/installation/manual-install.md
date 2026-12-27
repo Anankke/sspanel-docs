@@ -21,8 +21,8 @@ import TabItem from '@theme/TabItem';
 ### 软件要求
 - **操作系统**：
   - Debian 12 (Bookworm)
-  - Ubuntu 20.04/22.04 LTS
-  - CentOS 7/8/Stream 9
+  - Ubuntu 22.04/24.04 LTS
+  - CentOS 8/Stream 9
   - RHEL 8/9
 - **架构**：x86_64
 - **软件版本**：
@@ -39,37 +39,42 @@ import TabItem from '@theme/TabItem';
 <TabItem value="debian" label="Debian 12" default>
 
 ```bash
+# 安装过程中不弹出选择框，都用默认值
+export DEBIAN_FRONTEND=noninteractive
+
 # 更新系统
 apt update && apt upgrade -y
 
 # 安装基础工具
-apt install -y curl wget git unzip software-properties-common \
+apt install -y cron curl wget git unzip software-properties-common \
   apt-transport-https ca-certificates gnupg2 lsb-release
 
 # 设置时区
 timedatectl set-timezone Asia/Shanghai
 
-# 禁用防火墙（如果启用）
-systemctl stop ufw
-systemctl disable ufw
+# 禁用防火墙（装了 ufw 才需要）
+if command -v ufw > /dev/null; then ufw disable; fi
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
+# 安装过程中不弹出选择框，都用默认值
+export DEBIAN_FRONTEND=noninteractive
+
 # 更新系统
 apt update && apt upgrade -y
 
 # 安装基础工具
-apt install -y curl wget git unzip software-properties-common \
+apt install -y cron curl wget git unzip software-properties-common \
   apt-transport-https ca-certificates gnupg lsb-release
 
 # 设置时区
 timedatectl set-timezone Asia/Shanghai
 
-# 禁用防火墙（如果启用）
-ufw disable
+# 禁用防火墙（装了 ufw 才需要）
+if command -v ufw > /dev/null; then ufw disable; fi
 ```
 
 </TabItem>
@@ -81,17 +86,17 @@ dnf update -y
 
 # 安装基础工具
 dnf install -y epel-release
-dnf install -y curl wget git unzip tar
+dnf install -y cronie curl wget git unzip tar
+systemctl enable --now crond
 
 # 设置时区
 timedatectl set-timezone Asia/Shanghai
 
-# 禁用防火墙（可选）
-systemctl stop firewalld
-systemctl disable firewalld
+# 禁用防火墙（可选，装了 firewalld 才需要）
+if command -v firewall-cmd > /dev/null; then systemctl disable --now firewalld; fi
 
 # 禁用 SELinux（可选）
-setenforce 0
+if [ "$(getenforce)" = Enforcing ]; then setenforce 0; fi
 sed -i 's/^SELINUX=enforcing/SELINUX=disabled/' /etc/selinux/config
 ```
 
@@ -100,10 +105,11 @@ sed -i 's/^SELINUX=enforcing/SELINUX=disabled/' /etc/selinux/config
 
 ```bash
 # 更新系统
-pacman -Syu
+pacman -Syu --noconfirm
 
 # 安装基础工具
-pacman -S base-devel git wget curl unzip
+pacman -S --needed --noconfirm base-devel cronie git wget curl unzip
+systemctl enable --now cronie
 
 # 设置时区
 timedatectl set-timezone Asia/Shanghai
@@ -119,7 +125,7 @@ timedatectl set-timezone Asia/Shanghai
 
 ```bash
 # 添加 Nginx 官方仓库
-curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
+curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
   | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
 
 echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] \
@@ -141,11 +147,11 @@ systemctl start nginx && systemctl enable nginx
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 添加 Nginx 官方仓库
-curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
+curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
   | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
 
 echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] \
@@ -194,7 +200,7 @@ systemctl start nginx && systemctl enable nginx
 
 ```bash
 # 安装 Nginx
-pacman -S nginx
+pacman -S --needed --noconfirm nginx
 
 # 启动服务
 systemctl start nginx && systemctl enable nginx
@@ -220,7 +226,7 @@ SSPanel-UIM 从 26.2.0 起要求 PHP 8.4 或更高版本，8.4 和 8.5 都测试
 
 ```bash
 # 添加 PHP 仓库
-curl -sSLo /tmp/php.gpg https://packages.sury.org/php/apt.gpg
+curl -fsSL -o /tmp/php.gpg https://packages.sury.org/php/apt.gpg
 gpg --dearmor < /tmp/php.gpg > /usr/share/keyrings/php-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/php-archive-keyring.gpg] \
   https://packages.sury.org/php/ bookworm main" > /etc/apt/sources.list.d/php.list
@@ -249,7 +255,7 @@ systemctl restart php8.4-fpm && systemctl enable php8.4-fpm
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 添加 PHP PPA
@@ -325,7 +331,7 @@ systemctl start php-fpm && systemctl enable php-fpm
 
 ```bash
 # 安装 PHP 和必要扩展
-pacman -S php php-fpm php-intl php-gd php-sqlite php-redis php-sodium php-gmp
+pacman -S --needed --noconfirm php php-fpm php-intl php-gd php-sqlite php-redis php-sodium php-gmp
 
 # 注意：Arch Linux 的 PHP 包默认包含了 posix 扩展
 
@@ -365,7 +371,7 @@ systemctl start php-fpm && systemctl enable php-fpm
 ```bash
 # 添加 MariaDB 仓库
 mkdir -p /etc/apt/keyrings
-curl -o /etc/apt/keyrings/mariadb-keyring.pgp \
+curl -fsSL -o /etc/apt/keyrings/mariadb-keyring.pgp \
   'https://mariadb.org/mariadb_release_signing_key.pgp'
 
 cat > /etc/apt/sources.list.d/mariadb.sources <<EOF
@@ -378,7 +384,7 @@ Signed-By: /etc/apt/keyrings/mariadb-keyring.pgp
 EOF
 
 # 安装 MariaDB
-apt update && apt install -y mariadb-server mariadb-client
+apt update && DEBIAN_FRONTEND=noninteractive apt install -y mariadb-server mariadb-client
 
 # 启动服务
 systemctl start mariadb && systemctl enable mariadb
@@ -388,16 +394,16 @@ mariadb-secure-installation
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 添加 MariaDB 仓库
-curl -o /tmp/mariadb_repo_setup.sh \
+curl -fsSL -o /tmp/mariadb_repo_setup.sh \
   https://downloads.mariadb.com/MariaDB/mariadb_repo_setup
 bash /tmp/mariadb_repo_setup.sh --mariadb-server-version="mariadb-11.8"
 
 # 安装 MariaDB
-apt update && apt install -y mariadb-server mariadb-client
+apt update && DEBIAN_FRONTEND=noninteractive apt install -y mariadb-server mariadb-client
 
 # 启动服务
 systemctl start mariadb && systemctl enable mariadb
@@ -435,7 +441,7 @@ mariadb-secure-installation
 
 ```bash
 # 安装 MariaDB
-pacman -S mariadb
+pacman -S --needed --noconfirm mariadb
 
 # 初始化数据库
 mariadb-install-db --user=mysql --basedir=/usr --datadir=/var/lib/mysql
@@ -469,8 +475,8 @@ mariadb-secure-installation
 DB_PASSWORD=$(openssl rand -base64 16)
 echo "数据库密码: $DB_PASSWORD"
 
-# 创建数据库和用户（使用 mariadb 命令，避免弃用警告）
-mariadb -u root -p <<EOF
+# 创建数据库和用户
+mariadb -u root <<EOF
 CREATE DATABASE sspanel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'sspanel'@'localhost' IDENTIFIED BY '$DB_PASSWORD';
 GRANT ALL PRIVILEGES ON sspanel.* TO 'sspanel'@'localhost';
@@ -478,23 +484,46 @@ FLUSH PRIVILEGES;
 EOF
 ```
 
+用系统的 root 用户运行，不问密码。自己设过数据库 root 密码的，把 `mariadb -u root` 换成 `mariadb -u root -p`。
+
 ### 用别的数据库
 
-没有特别的理由就用 MariaDB。要用别的，跳过上面的安装，建好一个空库，装上对应的 PHP 扩展，步骤 7 里在 `.config.php` 多填 `db_driver` 和 `db_port` 两项：
+没有特别的理由就用 MariaDB。要用别的，跳过上面的安装，建好一个空库，装上对应的 PHP 扩展，步骤 7 里在 `.config.php` 把 `db_driver` 和 `db_port` 改成表里的值：
 
 | 数据库 | PHP 扩展 | `db_driver` | `db_port` |
 |---|---|---|---|
 | MariaDB 10.11+ | `pdo_mysql` | `mariadb` | `3306` |
 | MySQL 8.4+ | `pdo_mysql` | `mysql` | `3306` |
 | PostgreSQL 15+ | `pdo_pgsql` | `pgsql` | `5432` |
-| SQLite 3.35+ | `pdo_sqlite`、`sqlite3` | `sqlite` | 不填 |
+| SQLite 3.35+ | `pdo_sqlite`、`sqlite3` | `sqlite` | 不用改，用不到 |
 | SQL Server 2019+ | `pdo_sqlsrv` | `sqlsrv` | `1433` |
+
+MySQL 的扩展步骤 2 已经装好。SQLite 和 PostgreSQL 的在 Debian、Ubuntu 上这样装，用哪种装哪个：
+
+```bash
+# SQLite
+apt install -y php8.4-sqlite3 && systemctl restart php8.4-fpm
+```
+
+```bash
+# PostgreSQL
+apt install -y php8.4-pgsql && systemctl restart php8.4-fpm
+```
+
+SQL Server 的照微软的[安装说明](https://learn.microsoft.com/sql/connect/php/installation-tutorial-linux-mac)装。
 
 - **SQLite** 只适合用户不多的单机站，所有写入排队进行。`db_database` 填数据库文件的绝对路径，放在网站目录外面，文件由 `php xcat Migration new` 建。先建好它所在的目录，网站用户和跑定时任务的用户都要能写：
 
   ```bash
   mkdir -p /var/lib/sspanel
   chown www-data:www-data /var/lib/sspanel
+  ```
+
+  步骤 7 里数据库部分只要改这两项：
+
+  ```php
+  $_ENV['db_driver'] = 'sqlite';
+  $_ENV['db_database'] = '/var/lib/sspanel/sspanel.sqlite';
   ```
 
 - **PostgreSQL** 要装 `postgresql-client`，版本不能比服务器旧，`xcat Backup` 靠它备份。
@@ -537,7 +566,7 @@ systemctl restart redis-server && systemctl enable redis-server
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 添加 Redis 仓库
@@ -578,7 +607,7 @@ systemctl start redis && systemctl enable redis
 
 ```bash
 # 安装 Redis
-pacman -S redis
+pacman -S --needed --noconfirm redis
 
 # 配置 Redis
 sed -i 's/^# bind 127.0.0.1/bind 127.0.0.1/' /etc/redis/redis.conf
@@ -597,9 +626,12 @@ systemctl start redis && systemctl enable redis
 所有系统通用：
 
 ```bash
+# 用 root 运行 Composer 时不再询问
+export COMPOSER_ALLOW_SUPERUSER=1
+
 # 下载并安装 Composer
-curl -sS https://getcomposer.org/installer -o /tmp/composer-setup.php
-HASH=$(curl -sS https://composer.github.io/installer.sig)
+curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
+HASH=$(curl -fsSL https://composer.github.io/installer.sig)
 php -r "if (hash_file('SHA384', '/tmp/composer-setup.php') === '$HASH') { echo 'Installer verified'; } else { echo 'Installer corrupt'; unlink('/tmp/composer-setup.php'); } echo PHP_EOL;"
 php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
 rm /tmp/composer-setup.php
@@ -613,6 +645,8 @@ composer --version
 所有系统通用：
 
 ```bash
+export COMPOSER_ALLOW_SUPERUSER=1
+
 # 创建网站目录
 mkdir -p /var/www/sspanel
 cd /var/www
@@ -638,7 +672,6 @@ composer install --no-dev --optimize-autoloader
 if [ ! -f vendor/autoload.php ]; then
     echo "错误：Composer 依赖安装失败"
     echo "请检查错误信息并重新运行 composer install"
-    exit 1
 fi
 
 # 复制配置文件
@@ -657,8 +690,7 @@ cp config/.config.example.php config/.config.php
 ```bash
 # 设置基础权限
 chown -R www-data:www-data /var/www/sspanel
-find /var/www/sspanel -type d -exec chmod 755 {} \;
-find /var/www/sspanel -type f -exec chmod 644 {} \;
+chmod -R u=rwX,go=rX /var/www/sspanel
 
 # 设置需要写权限的目录
 chmod -R 777 /var/www/sspanel/storage
@@ -673,13 +705,12 @@ chmod 664 /var/www/sspanel/config/.config.php
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 设置基础权限
 chown -R www-data:www-data /var/www/sspanel
-find /var/www/sspanel -type d -exec chmod 755 {} \;
-find /var/www/sspanel -type f -exec chmod 644 {} \;
+chmod -R u=rwX,go=rX /var/www/sspanel
 
 # 设置需要写权限的目录
 chmod -R 777 /var/www/sspanel/storage
@@ -699,8 +730,7 @@ chmod 664 /var/www/sspanel/config/.config.php
 ```bash
 # 设置基础权限
 chown -R nginx:nginx /var/www/sspanel
-find /var/www/sspanel -type d -exec chmod 755 {} \;
-find /var/www/sspanel -type f -exec chmod 644 {} \;
+chmod -R u=rwX,go=rX /var/www/sspanel
 
 # 设置需要写权限的目录
 chmod -R 777 /var/www/sspanel/storage
@@ -721,8 +751,7 @@ chmod 664 /var/www/sspanel/config/.config.php
 ```bash
 # 设置基础权限（注意 Arch 使用 http 用户）
 chown -R http:http /var/www/sspanel
-find /var/www/sspanel -type d -exec chmod 755 {} \;
-find /var/www/sspanel -type f -exec chmod 644 {} \;
+chmod -R u=rwX,go=rX /var/www/sspanel
 
 # 设置需要写权限的目录
 chmod -R 777 /var/www/sspanel/storage
@@ -740,7 +769,7 @@ chmod 664 /var/www/sspanel/config/.config.php
 </Tabs>
 
 :::warning 权限说明
-- **755/644**：标准的目录/文件权限，所有者可读写执行，其他用户只读
+- **`u=rwX,go=rX`**：目录是 755，文件是 644，`update.sh` 照旧能执行
 - **775/664**：组用户也可写，适用于需要 Web 服务器写入的目录/文件
 - **777**：storage 目录需要此权限，因为 PHP 进程和定时任务可能以不同用户运行
 - **storage/**：存储缓存、编译模板、GeoIP 数据库等运行时文件
@@ -809,7 +838,7 @@ systemctl reload nginx
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 创建配置目录
@@ -997,13 +1026,13 @@ SSPanel-UIM 依赖定时任务执行以下功能：
 
 ### 添加定时任务
 
-```bash
-# 编辑 crontab
-crontab -e
+用 root 运行下面这一条，它把任务加进 root 的 crontab。原来有的别的任务不动，重复运行也只有一行：
 
-# 添加以下行（每5分钟执行一次，上一轮没跑完时自动跳过）
-*/5 * * * * /usr/bin/php /var/www/sspanel/xcat Cron >> /var/log/sspanel-cron.log 2>&1
+```bash
+(crontab -l 2> /dev/null | grep -vF 'sspanel/xcat Cron'; echo '*/5 * * * * /usr/bin/php /var/www/sspanel/xcat Cron >> /var/log/sspanel-cron.log 2>&1') | crontab -
 ```
+
+每 5 分钟运行一次，上一轮没跑完时自动跳过。
 
 用 systemd 定时器代替 crontab 的，在服务单元的 `[Service]` 里写 `KillMode=process`，不然客户端下载和 GeoIP 更新会在这一轮结束时被一起停掉。
 
@@ -1015,14 +1044,13 @@ crontab -l
 
 # 手动运行一次测试
 cd /var/www/sspanel && php xcat Cron
-
-# 查看日志输出（如果配置了日志）
-tail -f /var/log/sspanel-cron.log
 ```
 
-:::tip 建议
-将定时任务输出重定向到日志文件，便于监控和排查问题。
-:::
+定时任务自己跑的输出记在 `/var/log/sspanel-cron.log`。跑过第一轮以后才有这个文件，最多等 5 分钟：
+
+```bash
+tail -n 50 /var/log/sspanel-cron.log
+```
 
 ## 步骤 11：配置 SSL
 
@@ -1035,25 +1063,21 @@ tail -f /var/log/sspanel-cron.log
 # 安装 Certbot
 apt install -y certbot python3-certbot-nginx
 
-# 获取证书
+# 获取证书，会问邮箱和是否同意条款
+# 续期由 certbot.timer 自动做，装好就已经启用
 certbot --nginx -d your-domain.com
-
-# 自动续期
-systemctl enable certbot-renew.timer
 ```
 
 </TabItem>
-<TabItem value="ubuntu" label="Ubuntu 20.04/22.04">
+<TabItem value="ubuntu" label="Ubuntu 22.04/24.04">
 
 ```bash
 # 安装 Certbot
 apt install -y certbot python3-certbot-nginx
 
-# 获取证书
+# 获取证书，会问邮箱和是否同意条款
+# 续期由 certbot.timer 自动做，装好就已经启用
 certbot --nginx -d your-domain.com
-
-# 自动续期
-systemctl enable certbot-renew.timer
 ```
 
 </TabItem>
@@ -1063,11 +1087,11 @@ systemctl enable certbot-renew.timer
 # 安装 Certbot
 dnf install -y certbot python3-certbot-nginx
 
-# 获取证书
-certbot --nginx -d your-domain.com
-
 # 自动续期
-systemctl enable certbot-renew.timer
+systemctl enable --now certbot-renew.timer
+
+# 获取证书，会问邮箱和是否同意条款
+certbot --nginx -d your-domain.com
 ```
 
 </TabItem>
@@ -1082,11 +1106,8 @@ systemctl enable certbot-renew.timer
 确保以下服务正常运行：
 
 ```bash
-# 检查服务状态
-systemctl status nginx
-systemctl status php8.4-fpm  # 或 php-fpm
-systemctl status mariadb
-systemctl status redis
+# 检查服务状态，应当显示四行 active；CentOS、Arch 把 php8.4-fpm 换成 php-fpm
+systemctl is-active nginx php8.4-fpm mariadb redis
 
 # 验证定时任务
 crontab -l | grep xcat
@@ -1161,14 +1182,16 @@ ls -la /var/www/sspanel/storage
 
 # 重置权限
 chown -R www-data:www-data /var/www/sspanel
-find /var/www/sspanel -type d -exec chmod 755 {} \;
-find /var/www/sspanel -type f -exec chmod 644 {} \;
+chmod -R u=rwX,go=rX /var/www/sspanel
 chmod -R 777 /var/www/sspanel/storage
 chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
 chmod -R 777 /var/www/sspanel/storage/framework
+
+# 提示 ./update.sh: Permission denied 的，补上执行权限
+chmod +x /var/www/sspanel/update.sh
 ```
 
 </TabItem>
@@ -1180,14 +1203,16 @@ ls -la /var/www/sspanel/storage
 
 # 重置权限
 chown -R nginx:nginx /var/www/sspanel
-find /var/www/sspanel -type d -exec chmod 755 {} \;
-find /var/www/sspanel -type f -exec chmod 644 {} \;
+chmod -R u=rwX,go=rX /var/www/sspanel
 chmod -R 777 /var/www/sspanel/storage
 chmod 775 /var/www/sspanel/public/clients
 
 # 确保 storage 子目录存在
 mkdir -p /var/www/sspanel/storage/framework/smarty/{cache,compile}
 chmod -R 777 /var/www/sspanel/storage/framework
+
+# 提示 ./update.sh: Permission denied 的，补上执行权限
+chmod +x /var/www/sspanel/update.sh
 
 # SELinux 相关
 if getenforce | grep -q "Enforcing"; then

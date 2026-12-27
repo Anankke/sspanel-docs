@@ -37,7 +37,7 @@ SSPanel-UIM 是一个基于 PHP 的代理服务管理面板，具有以下特点
 - **网络**: 高质量网络连接
 
 ### 软件环境
-- **操作系统**: Ubuntu 20.04+ / CentOS 8+ / Debian 11+
+- **操作系统**: Ubuntu 22.04+ / CentOS 8+ / Debian 11+
 - **Web服务器**: Nginx
 - **PHP**: 8.4 或以上版本
 - **数据库**: MariaDB 10.11+（推荐）、MySQL 8.4+、PostgreSQL 15+、SQLite 3.35+ 或 SQL Server 2019+

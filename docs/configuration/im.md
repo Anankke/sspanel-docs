@@ -251,12 +251,7 @@ Slack 主要用于团队通知。
 
 ## 定时任务
 
-IM 相关功能集成在系统的 Cron 任务中：
-
-```bash
-# 系统 Cron 任务（包含节点状态检查、每日通知等）
-*/5 * * * * cd /path/to/sspanel && php xcat Cron
-```
+IM 相关功能集成在系统的 Cron 任务中，包含节点状态检查、每日通知等。手动安装的站点照[添加定时任务](../installation/manual-install#添加定时任务)做，做过的不用再做。Docker 站点已经配好。
 
 :::info Cron 任务说明
 SSPanel-UIM 的 Cron 任务会自动处理：

@@ -252,13 +252,7 @@ SSPanel-UIM 没有日志文件，每一封邮件的发送情况只在定时任�
 
 邮件队列需要配置定时任务才能正常工作：
 
-```bash
-# 编辑 crontab
-crontab -e
-
-# 添加以下行（每5分钟执行一次）
-*/5 * * * * /usr/bin/php /var/www/sspanel/xcat Cron >> /var/log/sspanel-cron.log 2>&1
-```
+手动安装的站点照[添加定时任务](../installation/manual-install#添加定时任务)做，做过的不用再做。Docker 站点已经配好。
 
 :::tip 建议
 将定时任务输出重定向到日志文件，方便查看邮件发送情况和排查问题。

@@ -13,7 +13,15 @@ keywords: [SSPanel, Docker, docker compose, 部署]
 
 ## 安装
 
+先装好 Docker 和 compose 插件。`docker compose version` 能显示版本号的不用装，没有的用 root 运行：
+
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
 域名需先解析到本机，80 与 443 端口需可从公网访问，证书在首次启动时申请。
+
+下面这一块粘贴完就装好了，用的是自带的 MariaDB。想用别的数据库，先看[用别的数据库](#用别的数据库)，不要先运行它。`https://panel.example.com` 换成自己的地址。
 
 ```bash
 mkdir sspanel && cd sspanel
@@ -105,7 +113,7 @@ docker compose up -d
 
 ## 用别的数据库
 
-默认用自带的 MariaDB，没有特别的理由不用换。要换的，在第一次 `docker compose up -d` 之前改 `.env`，不用改 `compose.yaml`。要用 26.4.1 或更新的镜像。
+默认用自带的 MariaDB，没有特别的理由不用换。要换的，在第一次 `docker compose up -d` 之前写好 `.env`，不用改 `compose.yaml`：SQLite 用[下面](#sqlite)那一整块安装；别的把[安装](#安装)那一块里的 `docker compose up -d` 留到改完 `.env` 再运行。要用 26.4.1 或更新的镜像。
 
 备份、恢复和升级的命令都和上面一样。已经在用的站点改这些变量不会把数据搬过去，得到的是一个空站点。
 
@@ -138,11 +146,20 @@ SSPANEL_DB_PASSWORD=数据库密码
 
 ### SQLite
 
-只适合用户不多的站点。`.env` 里加一行，原来的 `SSPANEL_DB_PASSWORD` 要留着：
+只适合用户不多的站点。新装时用这一块代替[安装](#安装)里的，`https://panel.example.com` 换成自己的地址：
 
 ```bash
+mkdir sspanel && cd sspanel
+curl -fsSLO https://raw.githubusercontent.com/Anankke/SSPanel-UIM/master/docker/compose.yaml
+cat > .env <<EOF
+SSPANEL_BASE_URL=https://panel.example.com
+SSPANEL_DB_PASSWORD=$(openssl rand -hex 24)
 SSPANEL_DB_DRIVER=sqlite
+EOF
+docker compose up -d
 ```
+
+SQLite 用不到 `SSPANEL_DB_PASSWORD`，但这一行要留着。
 
 数据库是数据卷里的 `/data/sspanel/sspanel.sqlite`，首次启动时自动建立。要换位置就设 `SSPANEL_DB_DATABASE`，只能写 `/data` 里的绝对路径。
 
