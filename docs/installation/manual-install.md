@@ -1097,6 +1097,63 @@ certbot --nginx -d your-domain.com
 </TabItem>
 </Tabs>
 
+## 想要几秒内生效才装：节点推送
+
+节点每分钟来面板取一次用户和配置，所以封禁、换密码、改限速最多等一分钟才生效。装上这一步，面板有改动几秒内就告诉节点。不装的站一切照旧，不会少什么，后台也不会提示。
+
+只有 Xboard-Node 会用它，别的后端照旧每分钟来取。
+
+先做完步骤 11，再用 root 粘贴下面两块。第一块让推送进程常驻，它只听本机：
+
+```bash
+cat > /etc/systemd/system/sspanel-push.service <<EOF
+[Unit]
+Description=SSPanel-UIM node push
+After=network.target
+
+[Service]
+User=$(stat -c %U /var/www/sspanel)
+ExecStart=/usr/bin/php /var/www/sspanel/xcat NodePush
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload && systemctl enable --now sspanel-push
+```
+
+第二块让 Nginx 把节点的连接转给它。站点配置里要有 `root /var/www/sspanel/public;` 这一行，照本文装的都有：
+
+```bash
+cat > /etc/nginx/sspanel-push.conf <<'EOF'
+location = /ws/node {
+    # 地址里有节点密钥，不记日志
+    access_log off;
+    error_log /dev/null;
+    proxy_pass http://127.0.0.1:8076;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection upgrade;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_read_timeout 120s;
+}
+EOF
+grep -rq 'include /etc/nginx/sspanel-push.conf' /etc/nginx/ || sed -i '\|^ *root /var/www/sspanel/public;|a\    include /etc/nginx/sspanel-push.conf;' $(grep -rl 'root /var/www/sspanel/public;' /etc/nginx/)
+nginx -t && systemctl reload nginx
+```
+
+装好以后，后台「系统状态」多一行「节点推送」，写着有几个节点连着。已经在运行的节点最多等 5 分钟自己连上，[按机器连的](../configuration/nodes#按机器连的后端)要重启一次节点程序。
+
+以后不用管它：升级、退回和改 `.config.php` 时它自己重启，断了的话节点自己改回每分钟来取，恢复后自己连回去。退回 26.4.1 或更早的版本以后，它会不停重启，网站和节点不受影响，再升级就好了。起不来的，用 `journalctl -u sspanel-push -n 20` 看原因。提示没有 pcntl 扩展的，CentOS、RHEL 装 `php-process`，Debian、Ubuntu 和 Arch 自带。
+
+不想用了：
+
+```bash
+systemctl disable --now sspanel-push
+```
+
 ## 完成安装
 
 恭喜！SSPanel-UIM 已经安装完成。

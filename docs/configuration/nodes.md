@@ -44,7 +44,13 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 | 流量倍率 | 流量计算倍率 | 1.0 |
 | 接入类型 | 选择协议类型 | Trojan |
 | 落地节点 | 只有中转入口才选，它的流量由落地节点上报，按落地节点的倍率计费 | 无 |
-| 显示此节点 | 是否在用户页和订阅中显示。关掉以后，已经拿到配置的用户还能连，流量照记；要停掉节点，请停节点上的程序 | ✓ |
+| 状态 | 显示、不显示或停用，见下 | 显示 |
+
+状态有三种：
+
+- **显示**：用户页和订阅里都有。
+- **不显示**：用户页和订阅里没有，已经拿到配置的用户还能连，流量照记。
+- **停用**：不给任何人用。用户页和订阅里没有，已经拿到配置的用户一两分钟后也连不上；还没断开的连接用掉的流量照记。节点机上的程序停不停由你定，离线提醒和被墙检测都跳过它。落地节点停用后，指向它的中转入口也从用户页和订阅里去掉。改回来以后，倍率、次序和密钥都不变。后端是 InazumaV 版 V2bX（sing 内核）的，恢复后要重新启动它；别的后端不用管。
 
 ### 自定义配置
 
@@ -61,16 +67,18 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 | 字段 | 说明 | 示例 |
 |-----|------|------|
 | 启用动态流量倍率 | 开关选项 | ✓ |
-| 计算方式 | Logistic 或 Linear | Logistic |
+| 计算方式 | Logistic、Linear 或按时段 | Logistic |
 | 最大倍率 | 高峰时段的流量倍率 | 2.0 |
 | 最大倍率时间 | 达到最大倍率的时间点（24小时制） | 23 |
 | 最小倍率 | 低谷时段的流量倍率 | 0.5 |
 | 最小倍率时间 | 达到最小倍率的时间点（24小时制） | 7 |
+| 时段 | 只有计算方式选「按时段」才用，每行写起点、终点和倍率 | `19:00-23:59 2` |
 
 :::tip 动态倍率说明
 - 最大倍率时间不能早于最小倍率时间，填反了保存时会提示。两个时间相同时，全天都用最大倍率
 - Logistic：使用逻辑斯蒂曲线平滑过渡
 - Linear：使用线性计算
+- 按时段：按站点时区算，每段两头都算在内，几段重叠时先写的先算，不在任何一段里的时间用「流量倍率」。跨零点的拆成两段写，例如 `22:00-23:59 2` 和 `00:00-01:59 2`。上面四个最大、最小倍率不起作用
 :::
 
 ### 其他信息
@@ -298,9 +306,14 @@ iptables -t nat -A PREROUTING -p tcp --dport 443 -j DNAT --to-destination 落地
   "offset_port_node": 8443,  // 节点监听端口（可选）
   "host": "cdn.example.com",              // SNI
   "congestion_control": "bbr",        // 拥塞控制算法
-  "allow_insecure": false             // 是否允许不安全连接，仅 sing-box 订阅使用
+  "udp_relay_mode": "native",         // UDP 转发方式，native 或 quic（可选）
+  "zero_rtt_handshake": true,         // 是否启用 0-RTT 握手（可选，默认启用）
+  "user_key": "uuid",                 // 后端是 v2node 或 Xboard-Node 时必须写，见下
+  "allow_insecure": false             // 是否允许不安全连接
 }
 ```
+
+v2node 和 Xboard-Node 把用户的 UUID 同时当用户名和密码，节点要写 `"user_key": "uuid"`，订阅里的密码才和它们一致。从 V2Board、Xboard 搬来的节点已经带着，请留着它。没写的 TUIC 节点用用户的连接密码，只能由走 `/mod_mu` 接口的后端对接。加上或者删掉这一项以后，用户都要更新订阅才连得上。
 
 :::info TUIC 支持
 TUIC 节点出现在 Clash、sing-box、Surge 订阅和[全部节点的链接](./subscription#14-全部节点的链接)中，都按 TUIC v5 生成。Clash 需要使用 mihomo（Clash.Meta）内核。
@@ -445,13 +458,15 @@ V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Boa
 | ppanel-node | `Api` 下的 `ApiHost` | `SecretKey` | `ServerID` | 没有这一项，由面板告诉它 |
 | V2bX | `ApiHost` | `ApiKey` | `NodeID` | `NodeType` 必须填，和面板上的节点一致：`shadowsocks`、`vmess`、`vless` 或 `trojan`，wyx2685 的版本还可以填 `hysteria2` |
 
-它们的接口不支持 TUIC 和每个用户一个端口的 Shadowsocks。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
+它们的接口不支持每个用户一个端口的 Shadowsocks；TUIC 只有 v2node 和 Xboard-Node 能接，写法见 [TUIC 节点配置](#tuic-节点配置)。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
+
+面板有改动时，它们一分钟内来取。Xboard-Node 还可以几秒内就知道：手动安装的见[节点推送](../installation/manual-install#想要几秒内生效才装节点推送)，Docker 部署的见[加上节点推送](../installation/docker-install#想要几秒内生效才换加上节点推送)。
 
 #### 按机器连的后端
 
 从 Xboard 搬过来的 Xboard-Node，配置里填的是 `machine_id` 和机器自己的令牌的，面板照旧认，由面板告诉它要跑哪些节点。每台机器在面板里叫 `xboard/machine-<机器编号>`，编号就是后端配置里的 `machine_id`。
 
-增减机器上的节点，在站点根目录运行，后端一分钟左右自己启动或停掉那个节点：
+增减机器上的节点，在站点根目录运行，后端一分钟左右自己启动或停掉那个节点，连着[节点推送](../installation/manual-install#想要几秒内生效才装节点推送)的几秒就行：
 
 ```bash
 # 让 3 号机器也跑节点 12

@@ -37,7 +37,7 @@ docker compose up -d
 
 其余可选变量见仓库中的 `docker/.env.example` 和[官方 README](https://github.com/Anankke/SSPanel-UIM/blob/master/docker/README.md)。
 
-首次启动由 `init` 服务建库、运行迁移并导入默认设置，完成后才启动 `web` 与 `cron`。
+首次启动由 `init` 服务建库、运行迁移并导入默认设置，完成后才启动 `web`、`cron` 与 `push`。
 
 ## 创建管理员
 
@@ -49,65 +49,65 @@ docker compose exec web php xcat Tool createAdmin admin@example.com 'your-passwo
 
 ## 升级
 
-`.env` 里写了 `SSPANEL_VERSION` 的，先把它改成新版本号，例如 `26.4.1`。然后执行：
+在放 `compose.yaml` 的目录里运行，`<新版本号>` 换成要升到的版本，例如 `26.5.0`：
 
 ```bash
-docker compose pull
-docker compose up -d
+sed -i '/^[^#]*SSPANEL_VERSION *=[^#a-z]*[0-9<]/s/=.*/=<新版本号>/' .env && docker compose pull && docker compose up -d
 ```
+
+`.env` 里写了 `SSPANEL_VERSION` 的，这一行会改成新版本；没写的升到最新版。
 
 换成另一个版本的镜像后第一次 `docker compose up` 时，`init` 先把数据库、`.config.php` 和站点自己的订阅模板备份到 `/data/sspanel/backups`，再运行迁移。然后去掉 `/data/sspanel/appprofile.php` 里和某一版默认模板完全相同的块，改过的保留，原文件存为 `appprofile.php.bak`。从 26.3.2 及以前的版本升上来也一样。备份失败时 `init` 停下，数据库不动。
 
-迁移失败时 `docker compose up -d` 报错，`web` 与 `cron` 保持停止，站点无法访问。用 `docker compose logs init` 查看原因，修好后再运行一次 `docker compose up -d`，或者[退回旧版本](#退回旧版本)。每运行一次都会多一份备份，第一份才是升级前的。
+迁移失败时 `docker compose up -d` 报错，`web`、`cron` 与 `push` 保持停止，站点无法访问。用 `docker compose logs init` 查看原因，修好后再运行一次 `docker compose up -d`，或者[退回旧版本](#退回旧版本)。再运行不会多存一份备份。
 
-日志里是 `Another migration is running` 的，是上一次升级时断电、数据库停掉或被强行结束，留下了一把锁。先清掉它再运行：
-
-```bash
-docker compose exec mariadb sh -c 'mariadb -u sspanel -p"$MARIADB_PASSWORD" sspanel -e "TRUNCATE migration_locks"'
-docker compose up -d
-```
-
-用自己的数据库服务器的，在那个库里执行 `TRUNCATE TABLE migration_locks`。用 SQLite 的，第一条命令换成：
-
-```bash
-docker compose run --rm init php -r '(new SQLite3("/data/sspanel/sspanel.sqlite"))->exec("DELETE FROM migration_locks");'
-```
+上一次升级时断电、数据库停掉或被强行结束的，也是再运行一次 `docker compose up -d`，它会接着做。
 
 升级以后要检查和动手的事，见[升级之后](../troubleshooting/common-issues#升级之后)。
 
+### 想要几秒内生效才换：加上节点推送
+
+新装的站自带 `push` 服务：封禁、换密码、改限速这类改动，几秒内就告诉 Xboard-Node，别的后端照旧每分钟来取。`compose.yaml` 是 26.4.1 及以前下载的，里面没有它，节点都是每分钟来取，不换也不会少什么。
+
+想要的，先照上面升级，再在放 `compose.yaml` 的目录里重新下载它。自己改过这个文件的，换完把改动再加回去，原来那份在 `compose.yaml.bak`：
+
+```bash
+cp compose.yaml compose.yaml.bak && curl -fsSLO https://raw.githubusercontent.com/Anankke/SSPanel-UIM/master/docker/compose.yaml && docker compose up -d
+```
+
+后台「系统状态」多一行「节点推送」就是好了。已经在运行的节点最多等 5 分钟自己连上，[按机器连的](../configuration/nodes#按机器连的后端)要重启一次节点程序。以后升级和退回都不用管它；退回 26.4.1 或更早的版本以后，`push` 会不停重启，网站和节点不受影响，再升级就好了。
+
 ## 备份与恢复
 
-随时可以手动备份。备份不会自动删除，请定期拷到别的机器并清理旧的：
+随时可以手动备份，再拷到别的机器：
 
 ```bash
 docker compose exec web php xcat Backup
 docker compose cp web:/data/sspanel/backups .
 ```
 
-恢复会把数据库、`.config.php` 和订阅模板换成备份里的，备份之后的订单、用户和设置都会丢失。第二条命令列出已有的备份，第三条恢复其中一份，问「继续？(y/N)」时输入 `y`：
+升级时自动存的备份，文件名以 `upgrade-` 或 `failed-` 开头。满 30 天、又不是最近两次成功升级之前的，下一次升级成功后自动删掉。自己存的，以及 26.4.0、26.4.1 升级时存的，不会删。要留住哪一份，给它改个名。
+
+恢复会把数据库、`.config.php` 和订阅模板换成备份里的，备份之后的订单、用户和设置都会丢失。第一条命令列出已有的备份，第二条恢复其中一份，问「继续？(y/N)」时输入 `y`：
 
 ```bash
-docker compose stop web cron
 docker compose run --rm init php xcat Restore
 docker compose run --rm init php xcat Restore storage/backups/文件名.zip
-docker compose up -d
 ```
+
+网站和定时任务会自己停下，恢复完再开。备份比现在的版本旧时，会再问一次要不要接着升到现在的版本。中途断了，再运行一次同一条命令。
 
 ### 退回旧版本
 
-迁移运行后不能直接换回旧版本镜像。先停站，列出备份，恢复升级时生成的第一份，问「继续？(y/N)」时输入 `y`：
+在放 `compose.yaml` 的目录里运行，问「继续？(y/N)」时输入 `y`：
 
 ```bash
-docker compose stop web cron
-docker compose run --rm init php xcat Restore
-docker compose run --rm init php xcat Restore storage/backups/文件名.zip
+docker compose run --rm -u root -v "$PWD/.env:/.env" init php docker/rollback.php && docker compose up -d
 ```
 
-恢复完成以后，再把 `.env` 里的 `SSPANEL_VERSION` 改成升级前的版本，例如 `SSPANEL_VERSION=26.3.2`，没有这一行就加上。不要先改：26.3.2 及以前的镜像里没有恢复命令。然后启动：
+数据库、`.config.php` 和订阅模板回到上一次升级之前，`.env` 里的 `SSPANEL_VERSION` 改成升级前的版本。升级之后的订单、用户和设置都会丢失。升级失败、网站没起来时也用这一条，不要先改 `.env`。中途断了，再运行一次。
 
-```bash
-docker compose up -d
-```
+26.4.1 及更早的镜像里没有这条命令，从它们升上来以后才能用。升级前是 26.3.0 的，会退到 26.3.1，两版的数据库一样。以后要再升级，还是用[升级](#升级)那一条命令。
 
 升级后在「设置 → IM」点过「Reset Webhook Token」的，退回后点一次「Set Webhook」；退回 26.3.1 或更早的版本，点过「Set Webhook」的也要再点一次。
 
@@ -208,15 +208,13 @@ docker compose up -d
 docker build --pull --build-arg SSPANEL_VERSION=27.0.0 -t sspanel-uim-sqlsrv:27.0.0 .
 ```
 
-升级时不运行 `docker compose pull`，重新构建后再运行 `docker compose up -d`。退回旧版本时，改好 `SSPANEL_VERSION` 以后也要先构建那个版本。
+升级时不用上面[升级](#升级)那一条：`.env` 里写了 `SSPANEL_VERSION` 的，先改成新版本号，重新构建后再运行 `docker compose up -d`。退回旧版本之前，先照升级前的版本号构建那个版本，镜像还在的不用。
 
-备份、恢复和清迁移锁都和别的库一样。自己在库里加过东西的，有几样备份不了，见手动安装的[用别的数据库](./manual-install#用别的数据库)。升级时 `init` 因此停下的，先用 SQL Server 自己的备份，再运行它打印的命令跳过这一次备份，然后重新运行 `docker compose up -d`。
+备份和恢复都和别的库一样。自己在库里加过东西的，有几样备份不了，见手动安装的[用别的数据库](./manual-install#用别的数据库)。升级时 `init` 因此停下的，先用 SQL Server 自己的备份，再运行它打印的命令跳过这一次备份，然后重新运行 `docker compose up -d`。
 
 ## 其他设置
 
-站点设置在后台「设置」里修改。时区等少数设置写在数据卷的 `/data/sspanel/.config.php` 末尾，改完执行 `docker compose restart web cron`。
-
-不要在容器中运行 `php xcat Update`。
+站点设置在后台「设置」里修改。时区等少数设置写在数据卷的 `/data/sspanel/.config.php` 末尾，改完执行 `docker compose restart web cron`，`push` 会自己重启。
 
 ## 反向代理
 
