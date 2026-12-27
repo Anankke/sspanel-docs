@@ -434,9 +434,18 @@ SSPanel-UIM 通过心跳机制检测节点状态：
 面板不包含节点后端。节点服务器上要运行一个支持 SSPanel-UIM WebAPI 的后端程序，WebAPI 即面板的 `/mod_mu` 接口：
 
 - **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。v0.9.4 和 HoshinoNeko 分支的 v0.9.8 都不读 `server_key`，接不了 Shadowsocks 2022 节点，启动时报 `bad key` 退出。
-- **soga**：闭源，对接类型可以选 `soga-v1` 或 `sspanel`。VLESS、Hysteria2、AnyTLS、Mieru 节点要选 `soga-v1`，TUIC 和每个用户一个端口的 Shadowsocks 不能选它。Shadowsocks 2022 节点可以用 soga 对接。
+- **soga**：闭源，对接类型 `type` 可以填 `soga-v1` 或 `sspanel-uim`。VLESS、Hysteria2、AnyTLS、Mieru 节点要选 `soga-v1`，TUIC 和每个用户一个端口的 Shadowsocks 不能选它。Shadowsocks 2022 节点可以用 soga 对接。
 
-V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Board、Xboard 或 PPanel 的接口，后端里的面板类型照它们自己的写法填，通讯密钥填 `muKey`，节点编号填面板上的节点 ID。它们的接口不支持 TUIC 和每个用户一个端口的 Shadowsocks。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
+V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Board、Xboard 或 PPanel 的接口。都没有「面板类型」要选，照各自的配置文件填三样：面板地址填 `webAPIUrl`，通讯密钥填 `muKey`，节点编号填面板上的节点 ID：
+
+| 后端 | 面板地址 | 通讯密钥 | 节点编号 | 节点类型 |
+| --- | --- | --- | --- | --- |
+| v2node | `ApiHost` | `ApiKey` | `NodeID` | 没有这一项，由面板告诉它 |
+| Xboard-Node | `panel` 下的 `url` | `token` | `node_id` | 不用填，由面板告诉它 |
+| ppanel-node | `Api` 下的 `ApiHost` | `SecretKey` | `ServerID` | 没有这一项，由面板告诉它 |
+| V2bX | `ApiHost` | `ApiKey` | `NodeID` | `NodeType` 必须填，和面板上的节点一致：`shadowsocks`、`vmess`、`vless` 或 `trojan`，wyx2685 的版本还可以填 `hysteria2` |
+
+它们的接口不支持 TUIC 和每个用户一个端口的 Shadowsocks。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
 
 #### 按机器连的后端
 
