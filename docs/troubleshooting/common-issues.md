@@ -163,26 +163,31 @@ cd /var/www/sspanel
 ./update.sh rollback
 ```
 
-:::info 从 26.3.2 及以前的版本升级
-这些版本自带的 `update.sh` 没有上面的用法，也不会自动备份，请照[升级到 26.4.0](#升级到-2640)做。以后的升级就可以用上面的命令。
+:::info 从 26.1 到 26.4.0 的版本升级
+第一次升级换成下面这一条，先取来新的 `update.sh` 再运行它，别的都一样，见[从 26.1、26.2、26.3、26.4.0 升级](#升级到-2640)。以后才是 `./update.sh`：
+
+```bash
+git fetch --tags origin && git checkout 26.4.1 -- update.sh && ./update.sh
+```
+
+26.1 到 26.3 自带的 `update.sh` 没有上面的用法。26.4.0 自带的用 root 运行后，不会把文件还给网站用户；数据库是 SQL Server 的，它会停在备份那一步，站点不受影响。已经用 root 直接运行过 `./update.sh` 的，再用 root 运行一次，文件就还回去了。
 :::
 
-用有权修改站点文件的用户运行。`update.sh` 的过程：
+用 root 或者网站用户运行都可以。用 root 运行的，升级和退回之后文件仍然归原来的用户。`update.sh` 的过程：
 
-1. 检查 PHP 版本、扩展和目录权限，下载新版本的依赖包。不满足条件就退出，站点不受影响
+1. 检查 PHP 版本、扩展、备份工具和目录权限，下载新版本的依赖包。不满足条件就退出，站点不受影响
 2. 关闭站点，访问时返回 503，定时任务跳过。通常只关几十秒
 3. 把数据库、`config/.config.php` 和站点自己的订阅模板备份到 `storage/backups`。不想备份时加 `--no-backup`
 4. 换代码、装依赖、合并配置文件、迁移数据库、导入新设置
 5. 从本机访问站点的 `/healthz`，确认新版本能运行，然后重新开放站点
 
-迁移失败，或者新版本运行不起来时，代码、依赖、配置和数据库会自动退回升级之前的样子。只有导入新设置失败时不退回，修好原因后执行 `php xcat Tool importSetting` 完成升级。
+中途哪一步失败，或者新版本运行不起来，代码、依赖、配置和数据库都会自动退回升级之前的样子。
 
 需要注意：
 
 - 切换代码用的是 `git reset --hard`，对仓库里已有文件的本地修改会被丢弃
-- 用 root 运行过 `update.sh` 的，升级后把文件还给网站用户，例如 `chown -R www-data:www-data /var/www/sspanel`
-- `update.sh` 会让 PHP-FPM 换用新代码。按[系统优化](../optimization/system-optimization)设置了 `opcache.validate_timestamps=0`、又提示从本机访问不到 `/healthz` 的，升级或退回后要自己重启 PHP-FPM
-- 备份要用 `mariadb-dump` 或 `mysqldump`。提示没有找到时，Debian、Ubuntu 安装 `mariadb-client`，CentOS、RHEL 安装 `mariadb`。使用 PostgreSQL 的站点需要 `pg_dump`
+- `update.sh` 会让 PHP-FPM 换用新代码。按[系统优化](../optimization/system-optimization)设置了 `opcache.validate_timestamps=0` 的，请用 root 运行：从 26.3 及以前升级，或者从本机访问不到站点时，要重新加载 PHP-FPM，只有 root 能做
+- 备份要用 `mariadb-dump` 或 `mysqldump`。提示没有找到时，Debian、Ubuntu 安装 `mariadb-client`，CentOS、RHEL 安装 `mariadb`。使用 PostgreSQL 的站点需要 `pg_dump`。SQLite 和 SQL Server 不用装工具
 - 备份不会自动删除，请定期拷到别的机器并清理旧的
 - 升级中途断电或被强行结束时，站点会一直返回 503。再运行一次 `./update.sh`：能接着升级就接着，不能就退回升级之前的样子，这时再升级一次。也可以运行 `./update.sh rollback` 退回
 - `rollback` 会用升级前的备份替换数据库，升级之后的订单、用户和设置都会丢失
@@ -204,89 +209,78 @@ php xcat Restore storage/backups/文件名.zip
 
 后台「系统状态」列出定时任务、发信、目录权限、PHP、GeoIP、证书和新版本的情况，有问题的会写明怎么处理。
 
-外部监控可以访问 `/healthz`。正常时返回 200；数据库连不上、定时任务停止或出错、发信一直失败、目录不可写时返回 503。
+外部监控可以访问 `/healthz`。正常时返回 200；数据库连不上、定时任务停止或出错、发信一直失败、目录不可写时返回 503。刚装好或升级后的 15 分钟里在等第一轮定时任务，不算故障；过了时间还没有跑，就是 crontab 没有配好。
 
 定时任务出错或发信一直失败时，面板还会通过 Telegram、Discord 或 Slack 通知绑定了账号的管理员。定时任务完全停止时面板发不出通知，要靠上面两处发现。
 
-### 升级到 26.4.0
+### 从 26.1、26.2、26.3、26.4.0 升级 {#升级到-2640}
 
-数据库结构有变化，要退回去只能用升级前的备份。比 26.1.0 更早的站点先升级到 26.1.0，从 26.1.0 起可以直接升级到 26.4.0。还在用 PHP 8.2 或 8.3 的，先照[升级到 26.2.0](#升级到-2620)里的 1 到 3 步做。
+比 26.1.0 更早的站点先升级到 26.1.0，从 26.1.0 起可以直接升级到最新版。还在用 PHP 8.2 或 8.3 的，先照[升级到 26.2.0](#升级到-2620)里的 1 到 3 步做。
 
-比 26.3.2 更早的，还要读中间各个版本的发布说明，其中的升级命令不用执行。合并 `config/appprofile.php` 的步骤，不用 Docker 的站点由这次的 `update.sh` 完成，Docker 站点改过 `/data/sspanel/appprofile.php` 的仍要自己合并。说明里提到的 `auto_detect_ban_number` 现在在「设置 → 站点 → 节点」，叫「审计自动封禁：触发多少次后封禁」。
+用 Docker 部署的站点按 [Docker 部署](../installation/docker-install#升级)升级，升级完看[升级之后](#升级之后)。
 
-用 Docker 部署的站点按 [Docker 部署](../installation/docker-install#升级)升级，会自动备份，升级完看[升级之后](#升级之后)。
-
-不用 Docker 的站点，现在的 `update.sh` 还不会备份，请照下面的步骤做。命令里的 `-u sspanel` 是数据库用户，后面的 `sspanel` 是数据库名，换成 `config/.config.php` 里写的；运行时会问数据库密码。
-
-1. 用 `crontab -e` 注释掉 `xcat Cron` 那一行，再停掉 Web 服务器：
-
-   ```bash
-   systemctl stop nginx
-   ```
-
-2. 在站点目录里备份数据库和 `config` 目录：
-
-   ```bash
-   cd /var/www/sspanel
-   mariadb-dump --single-transaction --no-tablespaces -u sspanel -p sspanel > ../sspanel-before-26.4.0.sql
-   tar czf ../sspanel-config-before-26.4.0.tgz config
-   ```
-
-3. 升级：
-
-   ```bash
-   bash update.sh release 26.4.0 2026122616
-   ```
-
-   检查 PHP 和扩展时失败，站点不受影响，修好后再运行一次。之后的步骤报错，或者中途断线、断电，数据库可能已经改了一部分，这时登录页也许还打得开，但站点不能照常用。请先照下面退回旧版本的步骤做，再重新升级。
-
-4. 用 root 运行的，把文件还给网站用户。CentOS、RHEL 换成 `nginx:nginx`，Arch Linux 换成 `http:http`：
-
-   ```bash
-   chown -R www-data:www-data /var/www/sspanel
-   ```
-
-5. 重启 PHP-FPM，打开 Web 服务器，再恢复 crontab 里的定时任务：
-
-   ```bash
-   systemctl restart php8.4-fpm
-   systemctl start nginx
-   ```
-
-要退回旧版本，先停掉定时任务和 Web 服务器，再执行下面的命令，`26.3.2` 换成升级前的版本。升级之后的订单、用户和设置都会丢失：
+不用 Docker 的站点，在站点目录里执行下面这一条。从 26.4.0 升级，第一次也用它，以后才是 `./update.sh`：
 
 ```bash
-cd /var/www/sspanel
-git reset --hard 26.3.2
-composer install --no-dev --optimize-autoloader
-tar xzf ../sspanel-config-before-26.4.0.tgz
-rm -rf storage/framework/smarty/compile/*
-mariadb -u sspanel -p -e 'DROP DATABASE sspanel; CREATE DATABASE sspanel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
-mariadb -u sspanel -p sspanel < ../sspanel-before-26.4.0.sql
+git fetch --tags origin && git checkout 26.4.1 -- update.sh && ./update.sh
 ```
 
-然后照第 4、5 步把文件还给网站用户，重启 PHP-FPM，打开 Web 服务器和定时任务。升级后点过「Set Webhook」的，退回后再点一次。
+它先取来新的 `update.sh`，再升级到最新的发行版，过程见[更新代码后出现错误](#更新代码后出现错误)。不用先停 Web 服务器和定时任务，也不用自己备份、改文件归属或重启 PHP-FPM。失败时代码、依赖、`config` 目录和数据库会自动退回升级之前，站点照常打开；修好提示的问题，再执行同一条命令。
 
-从 26.4.0 起，升级只要运行 `./update.sh`，退回只要运行 `./update.sh rollback`，见[更新代码后出现错误](#更新代码后出现错误)。
+要退回升级之前的版本：
+
+```bash
+./update.sh rollback
+```
+
+升级之后的订单、用户和设置会丢失。升级后在「设置 → IM」点过「Reset Webhook Token」的，退回后点一次「Set Webhook」；退回 26.3.1 或更早的版本，点过「Set Webhook」的也要再点一次。
+
+需要注意：
+
+- 没有安装 `mariadb-dump` 或 `mysqldump` 的，会在改动之前停下并写明要装什么
+- 设置了 `opcache.validate_timestamps=0` 又不是用 root 运行的，会停下并请你用 root 运行，站点不受影响
+- 升级中途断线或断电的，再执行同一条命令。它能接着升级就接着；不能就退回升级之前，这时再执行一次。也可以运行 `./update.sh rollback` 退回
+- 习惯用旧命令 `bash update.sh release 版本号 数据库版本号` 的也可以，新版本同样会先关站和备份，失败时退回，数据库版本号填什么都会升到最新
+
+比 26.3.2 更早的，还要读中间各个版本的发布说明，其中的升级命令不用执行。合并 `config/appprofile.php` 的步骤也不用做，升级时自动完成。说明里提到的 `auto_detect_ban_number` 现在在「设置 → 站点 → 节点」，叫「审计自动封禁：触发多少次后封禁」。
 
 #### 升级之后
 
-需要检查或动手的：
+需要你自己做的，用不到的跳过。从哪个版本升上来都要看：
 
-- **PayPal** 在 26.4.0 中不可用，启用了的请在「设置 → 财务」关掉
-- **易支付（EPay）**：付款改成跳到网关自己的收银台页，只给二维码的通道也能付。后台不用改，但网关要开着 `submit.php`（页面跳转支付）。升级后每种支付方式点一次，看到收银台就行，不用真付
-- **站点设置**：站点名称、主题、登录绑定、请求限制、GeoIP、客户端下载等设置从 `.config.php` 搬到了后台「设置 → 站点」，值会自动带过去。以后改 `.config.php` 里的旧键不起作用，自己写的代码要改用 `App\Models\Config::obtain()` 读取
-- **sing-box**：默认模板需要 sing-box 1.14.0 及以上版本，请用旧版客户端的用户更新。改过 `SingBox_Config` 的站点沿用自己的模板
-- **V2Ray JSON**：在 `config/appprofile.php` 里改过 `V2RayJson_Config` 的，照新的 `config/appprofile.example.php` 重新改一遍
-- **绑定 Telegram**：现在由用户打开机器人完成，不再用网页登录。在「设置 → IM」填好「Bot Account Username」；没有设置过 Webhook 的，点击「Reset Webhook Token」，再点击「Set Webhook」。见[绑定流程](../configuration/im#绑定流程)
-- **客户端下载**：用 R2 提供下载的，运行一次 `php xcat ClientDownload`
+- **PayPal** 在 26.4.0 和 26.4.1 中都不可用，启用了的请在「设置 → 财务」关掉
+- **整块改过订阅模板的**：在 `appprofile.php` 里给下面这几块整个重新赋过值的，这一块一直用你自己的，有几处面板不替你改，见[订阅模板](../configuration/subscription#订阅模板)
+  - `SingBox_Config`：不会按客户端版本换写法。想让 1.11 到 1.13 的客户端也能用，改成只写改动的几项
+  - `Clash_Config`：对照新的 `config/appprofile.example.php` 改一遍，默认的设置有改动
+  - `V2RayJson_Config`：26.3 及以前默认模板里的错写会自动纠正，你自己加的内容 V2Ray 5 认不认，面板不检查。可以把订阅存成文件，运行 `v2ray test -c 文件 -format jsonv5` 看一下
+- **自己写的代码**读用户主题的：没有自己挑过主题的用户，`user.theme` 现在是空的，表示跟随站点
+- **备份**不会自动删除，请定期拷到别的机器并清理旧的
+
+只有从 26.1、26.2、26.3 升上来的才要看：
+
+- **易支付（EPay）**：付款改成跳到网关自己的收银台页，网关要开着 `submit.php`（页面跳转支付），只开 `mapi.php` 的不能用。每种支付方式点一次，看到收银台就行，不用真付
 - **等级到期时的流量**：「设置 → 站点 → 账户」的「等级到期时把流量重置为（GB），小于 0 时不重置」填了负数的，到期后已用流量现在会保留。想清零就填 0 或更大的数
-- **自己写的代码**：直接改 `is_banned` 的，改用 `App\Services\AccountStanding`；直接改订单、账单的，改用 `App\Services\Purchase\Purchase`；直接改等级、流量的，改用 `App\Services\Entitlement`
-- **系统状态和外部监控**：升级后第一轮定时任务跑完之前（最多五分钟），「系统状态」里的定时任务是红的，`/healthz` 返回 503。Docker 部署不用自己加 crontab
-- **备份**不会自动删除，请自己清理旧的
+- **自己写的代码**：
+  - 读 `.config.php` 里站点名称、主题、请求限制这类设置的，改用 `App\Models\Config::obtain()`，这些设置搬到了后台「设置 → 站点」，值已经自动带过去
+  - 直接改 `is_banned` 的，改用 `App\Services\AccountStanding`；直接改订单、账单的，改用 `App\Services\Purchase\Purchase`；直接改等级、流量的，改用 `App\Services\Entitlement`
+- **从 26.1 升上来、有跑着 TLS 的 VMess 节点**：自定义配置里没写 `"security": "tls"` 的要写上，不然 sing-box 客户端连不上，见[节点配置](../configuration/nodes#vmess-节点配置)
 
-用起来和以前不一样的：
+用起来和以前不一样的，不用做什么。26.4.1 起：
 
+- 付完款当场生效：充值马上进余额，流量包、时间包和套餐马上激活，前面还有套餐在跑、又设成排队的才等。已经生效的订单不能在后台「取消」退款，要退请自己改用户的余额、等级和流量
+- 取消和超时的订单不再占名额：库存、累计销售和优惠码的使用次数都还回去，也不算进「每人能用几次」和「仅限新用户」
+- 登录一直在用就不会到点退出，停下半小时到 1 小时后才退出
+- 没有自己挑过主题的用户跟随站点，在后台换默认主题，他们跟着变
+- 没有接过的 Telegram 机器人，升级后第一轮定时任务自动接到本站，没有接好的原因写在「系统状态」里，见[接到站点](../configuration/im#接到站点)
+- 用 R2 提供客户端下载的，或者在服务器上运行过 `php xcat ClientDownload` 的，缺了的文件由定时任务补上；填了 MaxMind 账号 ID 和密钥的，GeoIP 数据库自动更新
+- sing-box 订阅按客户端版本给不同的写法，1.11 及以上都能用；旧的 Clash、Surge 客户端认不得的节点，不放进它的订阅
+- 订阅更新得太频繁时返回 429 并写明等几秒，不再说「订阅链接无效」
+- 已经关闭的工单，用户可以直接回复，回复后重新打开
+
+26.4.0 起，从 26.4.0 升上来的站点已经是这样：
+
+- 站点名称、主题、登录绑定、请求限制、GeoIP、客户端下载等设置在后台「设置 → 站点」改，改 `.config.php` 里的旧键不起作用
+- 用户绑定 Telegram 时打开机器人就绑好，不再用网页登录，见[绑定流程](../configuration/im#绑定流程)
 - 订阅里的节点按「次序」和名称排序，不再先按等级
 - 在用户页隐藏的节点继续服务已经拿到配置的用户，要停掉节点请停节点上的程序
 - 流量用尽的节点会断开它的用户
@@ -294,7 +288,7 @@ mariadb -u sspanel -p sspanel < ../sspanel-before-26.4.0.sql
 - 邮箱地址一律存成小写
 - 后台的列表改成一页一页加载
 - 用户中心和机器人不再列出 V2Ray JSON 和 JSON 两种地址，要用的在订阅地址后面加 `/v2rayjson` 或 `/json`
-- CSS 和 JS 文件的地址末尾带 `?v=`。用 CDN 的站点，缓存键里要保留查询字符串
+- CSS 和 JS 文件的地址末尾带 `?v=`，26.4.1 起图片也带。用 CDN 的站点，缓存键里要保留查询字符串
 
 ### 升级到 26.3.0
 
@@ -464,7 +458,7 @@ OPTIMIZE TABLE online_log;
 ## GeoIP2 配置
 
 **问题描述：**
-各页面没有「IP 归属地」一栏，或 IP 位置显示为 `GeoIP2 service not configured`。前者是没有填 MaxMind 许可证密钥，后者是 GeoIP2 数据库文件损坏，运行 `php xcat Tool updateGeoIP2` 重新下载。
+各页面没有「IP 归属地」一栏，或 IP 位置显示为 `GeoIP2 service not configured`。前者是没有填 MaxMind 许可证密钥，后者是 GeoIP2 数据库文件损坏，填了 MaxMind 账号 ID 和密钥的，定时任务会在六小时内重新下载，也可以马上运行 `php xcat Tool updateGeoIP2`。
 
 **解决方案：**
 
@@ -472,15 +466,21 @@ OPTIMIZE TABLE online_log;
 
 ## 登录会话问题
 
+### 点登录后又回到登录页
+
+站点是用 `http://` 打开的。登录状态存在只经 HTTPS 发送的 Cookie 里，浏览器在 `http://` 的页面上不保存它，登录成功也会退回登录页，注册也一样。登录页和注册页会写出这个原因。
+
+给域名配好 HTTPS 证书，再用 `https://` 加域名访问。用 IP 地址访问的，先把域名解析到这台服务器，见[手动安装](../installation/manual-install)或 [Docker 部署](../installation/docker-install)。面板前面有 CDN 或反向代理的，访客到 CDN 这一段要用 HTTPS。
+
 ### 登录后自动退出
 
 用户登录后几秒钟或几分钟内自动退出，通常是由于会话配置或安全验证导致。
 
 **原因分析：**
 
-1. **默认会话时长过短**
-   - 默认登录时长仅 1 小时（未勾选「记住此设备」）
-   - 勾选「记住此设备」可延长至 7 天
+1. **太久没有操作**
+   - 未勾选「记住此设备」时，登录 1 小时后到期，到期前半小时内有操作就再延长 1 小时，一直在用不会退出，停下半小时到 1 小时后退出
+   - 勾选「记住此设备」可延长至 7 天，最后半小时内有操作同样再延长 1 小时
 
 2. **安全绑定机制触发**（新装的站默认都关闭，从旧版本升级的站沿用原来的值）
    - IP 绑定：IP 地址变化会导致退出
@@ -504,7 +504,7 @@ OPTIMIZE TABLE online_log;
 - 「登录状态和 IP 绑定」「登录状态和设备绑定」改为关闭
 - 「勾选「记住此设备」后保持登录的天数」改大，例如 30，原值为 7
 
-未勾选「记住此设备」时的 1 小时登录时长写在 `src/Controllers/AuthController.php` 中，没有对应的设置。
+开着「登录状态和 IP 绑定」时，换到节点的 IP 上网也能继续用，但那时的操作不延长登录。
 
 ### 安全考量
 
@@ -526,22 +526,9 @@ OPTIMIZE TABLE online_log;
 
 ### 订阅链接配置 CDN 后不更新
 
-使用 Cloudflare CDN 后，订阅链接可能因为缓存导致无法及时更新。
+一般不用设置。Cloudflare 默认只按文件扩展名缓存，订阅链接没有扩展名；面板给订阅的响应也都带 `Cache-Control: private, no-store`，有「缓存所有内容」（Cache Everything、Eligible for cache）的规则时也不会存。
 
-**解决方案：**
-
-在 Cloudflare 控制面板中设置缓存规则：
-
-1. 进入 **Caching** → **Cache Rules**
-2. 创建新规则
-3. 设置条件表达式：
-   ```
-   (http.request.uri.path contains "/sub")
-   ```
-4. 选择操作：**Bypass cache**
-5. 保存规则
-
-这样所有包含 `/sub` 的订阅链接请求都会绕过缓存，确保用户始终获取最新的订阅信息。
+只有一种情况要改：你的缓存规则命中了订阅链接，又让 Cloudflare 不看这个响应头，也就是 **Edge TTL** 选了 **Ignore cache-control header and use this TTL**，或者设了 **Status Code TTL**。把 Edge TTL 改成 **Use cache-control header if present**、去掉 Status Code TTL，或者让这条规则不包括 `/sub/` 和 `/api/v1/client/subscribe`。
 
 ## 支付问题
 

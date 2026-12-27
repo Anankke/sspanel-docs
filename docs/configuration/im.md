@@ -43,18 +43,17 @@ Telegram 是功能最完整的 IM 平台，支持双向交互。
 2. 发送 `/newbot` 创建新机器人
 3. 按提示设置机器人名称和用户名
 4. 获得 Bot Token，格式如：`123456789:AAFxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
+5. 填进「设置 → IM」的「Bot Token」并保存，机器人就接好了，见[接到站点](#接到站点)
 
-#### 2. 获取 Chat ID
+#### 2. 获取群组 ID
 
-**个人 Chat ID：**
-1. 向你的机器人发送任意消息
-2. 访问：`https://api.telegram.org/bot<TOKEN>/getUpdates`
-3. 在返回的 JSON 中找到 `"chat":{"id":123456789}`
+先用管理员账号[绑定 Telegram](#绑定流程)，再把机器人拉进群组。机器人会把群组 ID 私聊发给你；已经在群里的，在群组中发送 `/ping` 也一样，开着「机器人在群组中不回应」也会发。
 
-**群组 Chat ID：**
-1. 将机器人加入群组
-2. 在群组中发送 `/start@YourBotName`
-3. 访问上述 API 地址获取群组 ID（通常为负数）
+一天之内打开「设置 → IM」的「Telegram Bot」标签页，「Group ID」旁边有一个「填入」按钮，点它再保存就行。
+
+「允许 Bot 加入下方配置之外的群组」默认关闭，这时机器人发出群组 ID 后会退出。把 ID 加进「允许加入的群组 ID」并保存，再拉一次。
+
+自己的 ID 在和机器人的私聊里发送 `/ping` 查看。
 
 ### 配置项
 
@@ -63,8 +62,8 @@ Telegram 是功能最完整的 IM 平台，支持双向交互。
 在 IM 设置的「Telegram Bot」标签页：
 
 - **Bot Token**：机器人令牌 (`telegram_token`)
-- **Webhook Token**：用于验证 Webhook 请求 (`telegram_webhook_token`)，不能手填，点击「Reset Webhook Token」生成
-- **Bot Account Username**：机器人的用户名，不含 @ (`telegram_bot`)
+- **Webhook Token**：用于验证 Webhook 请求 (`telegram_webhook_token`)，由面板生成，不能手填
+- **Bot Account Username**：机器人的用户名 (`telegram_bot`)，由面板向 Telegram 查询后填写，不能手填
 - **Group ID**：默认群组 ID (`telegram_chatid`)
 - **Enable Telegram group notify**：向群组发送下面的通知 (`enable_telegram_group_notify`)，默认关闭
 
@@ -89,42 +88,27 @@ Telegram 是功能最完整的 IM 平台，支持双向交互。
 - **仅允许已绑定 Telegram 账户的用户加入群组** (`telegram_group_bound_user`)，默认关闭
 - **解绑 Telegram 账户后自动踢出群组** (`telegram_unbind_kick_member`)，默认关闭
 
-### Webhook 配置
+### 接到站点
 
-#### 设置 Webhook URL
+保存新的 Bot Token 时，面板会查出机器人的用户名，生成 Webhook Token，并让 Telegram 把消息发到下面的地址：
 
-SSPanel-UIM 使用 Webhook 方式接收 Telegram 消息。
-
-**Webhook URL 格式：**
 ```
 https://your-domain.com/callback/telegram
 ```
 
-Telegram 发来的每个请求都在 `X-Telegram-Bot-Api-Secret-Token` 请求头里带上 Webhook Token，面板核对它。
+地址由 `config/.config.php` 里的 `callbackUrl` 拼成。`callbackUrl` 默认等于 `baseUrl`，Telegram 访问不到站点地址时才需要改。地址必须以 `https://` 开头，SSL 证书要有效，端口只能是 443、80、88 或 8443，防火墙要允许 Telegram 的服务器访问。不需要特殊的 Nginx 配置。
 
-#### 配置说明
+没有接好时，保存后的提示会写明原因，其他设置照样保存。后台「系统状态」的「Telegram 机器人」一直显示现在的情况。
 
-Webhook 请求会通过站点的正常路由处理，无需特殊的 Nginx 配置。确保：
+从旧版本升级、已经填了 Bot Token 却没有接过的站点，升级后第一轮定时任务会自动接一次。
 
-1. 站点可以正常通过 HTTPS 访问
-2. SSL 证书有效
-3. 防火墙允许 Telegram 服务器访问
+- **机器人接在别的程序上**：面板不会改动，「系统状态」写明现在接在哪个域名。要改由站点接收，点击「Set Webhook」
+- **别的程序用 getUpdates 收消息**：一个机器人只能有一个接收方。升级后自动接的那次会先检查，发现有别的程序在收就不改动。自己保存新的 Bot Token 或点击「Set Webhook」时不检查，接好以后那个程序就收不到消息了
 
-#### 注册 Webhook
+两个按钮平时用不到：
 
-系统不会自动注册 Webhook。依次完成以下步骤：
-
-1. 点击「Reset Webhook Token」生成验证令牌
-2. 填写 Bot Token 和 Bot Account Username 并保存
-3. 点击「Set Webhook」，面板用 `config/.config.php` 里的 `callbackUrl` 拼出上面的地址并向 Telegram 注册。`callbackUrl` 默认等于 `baseUrl`，Telegram 访问不到站点地址时才需要改；改了以后再点一次「Set Webhook」
-
-也可以手动注册：
-
-```bash
-curl -F "url=https://your-domain.com/callback/telegram" \
-     -F "secret_token=<Webhook Token>" \
-     https://api.telegram.org/bot<TOKEN>/setWebhook
-```
+- **Set Webhook**：重新接到本站，改了 `callbackUrl` 以后点一次
+- **Reset Webhook Token**：换一个新的 Webhook Token，同时告诉 Telegram
 
 ### 机器人命令
 
@@ -132,7 +116,7 @@ curl -F "url=https://your-domain.com/callback/telegram" \
 
 - `/start` - 开始使用机器人，带上绑定码时绑定账号
 - `/help` - 获取帮助信息
-- `/ping` - 获取自己或群组的 ID
+- `/ping` - 在私聊中查看自己的 ID；管理员在群组里发送时，机器人把群组的 ID 私聊发给他
 - `/menu` - 在私聊中显示功能菜单
 - `/unbind` - 解除账号绑定，在私聊中以 `/unbind 邮箱地址` 的形式发送
 - `/dc` - 在私聊中查看自己账号所在的 Telegram 数据中心
@@ -145,12 +129,12 @@ curl -F "url=https://your-domain.com/callback/telegram" \
 2. 在 Telegram 里点击「开始」，机器人回复绑定好的网站账号；打不开链接时，把按钮下面的 `/start 绑定码` 私聊发给机器人，效果一样
 3. 完成绑定后可以在机器人中使用各项功能
 
-绑定码 10 分钟内有效，只能用一次；过期后刷新账号资料页就有新的。在群组里发送绑定码不起作用。一个 Telegram 账号只能绑定一个网站账号，换绑前先在机器人里用 `/unbind 邮箱地址` 解绑。
+绑定码 10 分钟内有效，只能用一次；账号资料页开着时会自己换新的，绑好以后也会自己更新。在群组里发送绑定码不起作用。一个 Telegram 账号只能绑定一个网站账号，已经绑定别的账号时，用新账号的按钮再绑一次，机器人会问要不要换，点「换绑」就换过来，原来的自动解绑。
 
 :::info 什么时候显示
 账号资料页只列出已经配置好的平台：Telegram 需要 Bot Token 和 Webhook Token 都有值，Discord 和 Slack 需要各自的 Client ID 和 Client Secret。一个都没有配置时，没有绑定过的用户看不到「IM 账号绑定」。
 
-绑定由机器人完成，所以必须先[注册 Webhook](#注册-webhook)，「Bot Account Username」也要填对。不需要在 @BotFather 中设置域名。
+不需要在 @BotFather 中设置域名。
 :::
 
 ### 消息格式
@@ -183,22 +167,17 @@ _斜体文本_
 
 #### 常见问题
 
-1. **Webhook 无响应**
+1. **机器人没有反应**
+   - 在后台「系统状态」查看「Telegram 机器人」写的原因
    - 确认 HTTPS 证书有效
-   - 再点一次「Set Webhook」，换过 Webhook Token 或 `callbackUrl` 以后也要点
-   - 查看 Nginx 错误日志
+   - 点击一次「Set Webhook」
+   - 查看 Nginx 错误日志和系统日志
 
-2. **命令不工作**
-   - 检查 Bot Token 是否正确，再点一次「Set Webhook」
-   - 查看系统日志中的错误信息
+2. **无法绑定账号**
+   - 账号资料页没有「绑定 Telegram」：机器人还没有接好，在「系统状态」查看原因
+   - 机器人说绑定码无效或已过期：回到账号资料页，再点一次按钮
 
-3. **无法绑定账号**
-   - 账号资料页没有「绑定 Telegram」：填写 Bot Token，并点击「Reset Webhook Token」生成验证令牌
-   - 按钮打开的不是自己的机器人：检查「Bot Account Username」
-   - 机器人没有回复：再点一次「Set Webhook」
-   - 机器人说绑定码无效或已过期：刷新账号资料页，用新的按钮
-
-4. **群组管理失效**
+3. **群组管理失效**
    - 确保机器人是群管理员
    - 检查群组 ID 是否正确
    - 验证机器人权限设置

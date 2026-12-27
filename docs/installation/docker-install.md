@@ -41,14 +41,14 @@ docker compose exec web php xcat Tool createAdmin admin@example.com 'your-passwo
 
 ## 升级
 
-`.env` 里写了 `SSPANEL_VERSION` 的，先把它改成新版本号，例如 `26.4.0`。然后执行：
+`.env` 里写了 `SSPANEL_VERSION` 的，先把它改成新版本号，例如 `26.4.1`。然后执行：
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
-换成另一个版本的镜像后第一次 `docker compose up` 时，`init` 先把数据库、`.config.php` 和站点自己的订阅模板备份到 `/data/sspanel/backups`，再运行迁移。从 26.3.2 及以前的版本升上来也一样。备份失败时 `init` 停下，数据库不动。
+换成另一个版本的镜像后第一次 `docker compose up` 时，`init` 先把数据库、`.config.php` 和站点自己的订阅模板备份到 `/data/sspanel/backups`，再运行迁移。然后去掉 `/data/sspanel/appprofile.php` 里和某一版默认模板完全相同的块，改过的保留，原文件存为 `appprofile.php.bak`。从 26.3.2 及以前的版本升上来也一样。备份失败时 `init` 停下，数据库不动。
 
 迁移失败时 `docker compose up -d` 报错，`web` 与 `cron` 保持停止，站点无法访问。用 `docker compose logs init` 查看原因，修好后再运行一次 `docker compose up -d`，或者[退回旧版本](#退回旧版本)。每运行一次都会多一份备份，第一份才是升级前的。
 
@@ -59,7 +59,13 @@ docker compose exec mariadb sh -c 'mariadb -u sspanel -p"$MARIADB_PASSWORD" sspa
 docker compose up -d
 ```
 
-升级到 26.4.0 以后要检查和动手的事，见[升级之后](../troubleshooting/common-issues#升级之后)。
+用自己的数据库服务器的，在那个库里执行 `TRUNCATE TABLE migration_locks`。用 SQLite 的，第一条命令换成：
+
+```bash
+docker compose run --rm init php -r '(new SQLite3("/data/sspanel/sspanel.sqlite"))->exec("DELETE FROM migration_locks");'
+```
+
+升级以后要检查和动手的事，见[升级之后](../troubleshooting/common-issues#升级之后)。
 
 ## 备份与恢复
 
@@ -95,7 +101,99 @@ docker compose run --rm init php xcat Restore storage/backups/文件名.zip
 docker compose up -d
 ```
 
-升级后点过「Set Webhook」的，退回后再点一次。
+升级后在「设置 → IM」点过「Reset Webhook Token」的，退回后点一次「Set Webhook」；退回 26.3.1 或更早的版本，点过「Set Webhook」的也要再点一次。
+
+## 用别的数据库
+
+默认用自带的 MariaDB，没有特别的理由不用换。要换的，在第一次 `docker compose up -d` 之前改 `.env`，不用改 `compose.yaml`。要用 26.4.1 或更新的镜像。
+
+备份、恢复和升级的命令都和上面一样。已经在用的站点改这些变量不会把数据搬过去，得到的是一个空站点。
+
+### PostgreSQL、MySQL 和自己的 MariaDB
+
+先在数据库服务器上建好用户和空的库。PostgreSQL 支持 15 到 19：
+
+```sql
+CREATE USER sspanel PASSWORD '数据库密码';
+CREATE DATABASE sspanel OWNER sspanel ENCODING 'UTF8' TEMPLATE template0;
+```
+
+再在 `.env` 里写明种类、地址和密码，`SSPANEL_DB_PASSWORD` 替换原来的那一行：
+
+```bash
+SSPANEL_DB_DRIVER=pgsql
+SSPANEL_DB_HOST=192.0.2.10
+SSPANEL_DB_PASSWORD=数据库密码
+```
+
+| 数据库 | `SSPANEL_DB_DRIVER` | 默认端口 |
+| --- | --- | --- |
+| MariaDB 10.11 以上 | `mariadb`，或者不写 | `3306` |
+| MySQL 8.4 以上 | `mysql` | `3306` |
+| PostgreSQL 15 到 19 | `pgsql` | `5432` |
+
+端口不是默认的，加上 `SSPANEL_DB_PORT`。库名和用户名不是 `sspanel` 的，加上 `SSPANEL_DB_DATABASE` 和 `SSPANEL_DB_USERNAME`。
+
+`SSPANEL_DB_HOST` 是从容器里连的地址。数据库装在本机时也不能写 `127.0.0.1` 或 `localhost`，要写本机的内网 IP，并让数据库监听这个地址。
+
+### SQLite
+
+只适合用户不多的站点。`.env` 里加一行，原来的 `SSPANEL_DB_PASSWORD` 要留着：
+
+```bash
+SSPANEL_DB_DRIVER=sqlite
+```
+
+数据库是数据卷里的 `/data/sspanel/sspanel.sqlite`，首次启动时自动建立。要换位置就设 `SSPANEL_DB_DATABASE`，只能写 `/data` 里的绝对路径。
+
+### 不运行自带的 MariaDB
+
+换了数据库以后，自带的 `mariadb` 仍会启动，空着不用。不想让它运行，就在 `compose.yaml` 里删掉 `mariadb` 服务，以及 `init` 的 `depends_on` 下面 `mariadb` 那两行。
+
+### SQL Server
+
+官方镜像不带 SQL Server 的驱动，因为安装它就是接受微软的[许可条款](https://aka.ms/odbc18eula)。接受的话，在 `compose.yaml` 旁边建一个 `Dockerfile`，在官方镜像上加一层：
+
+```dockerfile
+ARG SSPANEL_VERSION=latest
+FROM ghcr.io/anankke/sspanel-uim:${SSPANEL_VERSION}
+USER root
+RUN install-php-extensions pdo_sqlsrv
+USER www-data
+```
+
+先在服务器（SQL Server 2019 以上）上建好空的库，数据库用户要是它的 `db_owner`。建议打开快照隔离，不然从开始备份到备份完成，网站的写入都要等。在库里运行一次，`sspanel` 换成你的库名：
+
+```sql
+ALTER DATABASE [sspanel] SET ALLOW_SNAPSHOT_ISOLATION ON
+```
+
+再在 `.env` 里写：
+
+```bash
+SSPANEL_IMAGE=sspanel-uim-sqlsrv
+SSPANEL_DB_DRIVER=sqlsrv
+SSPANEL_DB_HOST=192.0.2.10
+SSPANEL_DB_USERNAME=sspanel
+SSPANEL_DB_PASSWORD=数据库密码
+```
+
+然后构建并启动：
+
+```bash
+docker build --pull -t sspanel-uim-sqlsrv .
+docker compose up -d
+```
+
+`.env` 里写了 `SSPANEL_VERSION` 的，构建时带上同一个版本号，例如：
+
+```bash
+docker build --pull --build-arg SSPANEL_VERSION=27.0.0 -t sspanel-uim-sqlsrv:27.0.0 .
+```
+
+升级时不运行 `docker compose pull`，重新构建后再运行 `docker compose up -d`。退回旧版本时，改好 `SSPANEL_VERSION` 以后也要先构建那个版本。
+
+备份、恢复和清迁移锁都和别的库一样。自己在库里加过东西的，有几样备份不了，见手动安装的[用别的数据库](./manual-install#用别的数据库)。升级时 `init` 因此停下的，先用 SQL Server 自己的备份，再运行它打印的命令跳过这一次备份，然后重新运行 `docker compose up -d`。
 
 ## 其他设置
 

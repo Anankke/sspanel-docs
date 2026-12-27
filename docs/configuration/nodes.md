@@ -68,7 +68,7 @@ VLESS 不是单独的节点类型。在 VMess 节点的自定义配置中开启 
 | 最小倍率时间 | 达到最小倍率的时间点（24小时制） | 7 |
 
 :::tip 动态倍率说明
-- 最大倍率时间必须大于最小倍率时间，否则不生效
+- 最大倍率时间不能早于最小倍率时间，填反了保存时会提示。两个时间相同时，全天都用最大倍率
 - Logistic：使用逻辑斯蒂曲线平滑过渡
 - Linear：使用线性计算
 :::
@@ -169,7 +169,7 @@ iptables -t nat -A PREROUTING -p tcp --dport 443 -j DNAT --to-destination 落地
   "offset_port_user": 443,  // 用户连接端口（可选）
   "offset_port_node": 8443,  // 备用端口（可选）
   "method": "2022-blake3-aes-256-gcm",  // 加密方式
-  "server_key": "base64_encoded_key",   // 服务器密钥，用 Shadowsocks 2022 时填写
+  "server_key": "",      // 服务器密钥，只有 Shadowsocks 2022 用，留空就在保存时自动生成
   "udp": true,           // 是否启用 UDP
   "uot": false           // UDP over TCP
 }
@@ -177,12 +177,9 @@ iptables -t nat -A PREROUTING -p tcp --dport 443 -j DNAT --to-destination 落地
 
 `method` 可以是 Shadowsocks 2022 的加密方式，也可以是 `aes-128-gcm`、`aes-256-gcm`、`chacha20-ietf-poly1305`。
 
-生成服务器密钥：
-```bash
-# 根据加密方法选择密钥长度
-openssl rand -base64 16  # 用于 aes-128-gcm
-openssl rand -base64 32  # 用于 aes-256-gcm
-```
+`server_key` 留空时，面板按加密方式的长度生成一把，节点后端从面板取。要用已有的，填它的 Base64：`2022-blake3-aes-128-gcm` 解码后是 16 字节，其余的 2022 加密方式是 32 字节，长度不对时保存会报出来。
+
+从 V2Board、Xboard 搬来的 Shadowsocks 2022 节点多一行 `"user_key": "uuid"`，用户的密钥照旧站从 UUID 取。请留着它：删掉或者加上都会换掉这个节点所有用户的密钥，他们要更新订阅才连得上。
 
 ### Vmess 节点配置
 
@@ -315,18 +312,17 @@ TUIC 节点出现在 Clash、sing-box、Surge 订阅和[全部节点的链接](.
 
 ```json
 {
-  "enable_vless": "1",          // 写字符串 "1"，面板和 XrayR 都认
+  "enable_vless": true,         // 开启 VLESS
   "flow": "",                   // 可选，如 xtls-rprx-vision
   "enable_reality": true,       // 可选，开启 REALITY
   "reality-opts": {
-    "private_key": "节点的 X25519 私钥",
-    "server_names": ["www.example.com"],
-    "short_ids": [""]
+    "server_names": ["www.example.com"]
   }
 }
 ```
 
-- 开启 REALITY 时，面板从私钥推出公钥写进订阅，需要 PHP 的 sodium 扩展，缺少时该节点不出现在订阅中
+- 开启 REALITY 时，`reality-opts` 里的 `private_key`（X25519 私钥）和 `short_ids` 不填就在保存时自动生成，节点后端从面板取；要用已有的就自己填上。AnyTLS 节点开 REALITY 也一样
+- 面板从私钥推出公钥写进订阅，需要 PHP 的 sodium 扩展，没装时保存会报出来
 - `offset_port_node` 必须填写，`enable_reality` 与 `security` 互相矛盾的组合在保存时会被拒绝
 - `flow` 为 `xtls-rprx-vision` 时，`network` 必须是 `tcp`，并开启 TLS 或 REALITY，开了 VLESS 加密的除外
 - VLESS 加密把 `xray vlessenc` 打印的一对值填进 `vless_decryption` 和 `vless_encryption`，开了以后节点不出现在 sing-box 和 Quantumult X 订阅中
@@ -352,13 +348,13 @@ TUIC 节点出现在 Clash、sing-box、Surge 订阅和[全部节点的链接](.
       "udp": [],
       "quicParams": {"congestion": "bbr"}
     },
-    "portHopping": {"enabled": false, "autoConfigureFirewall": false, "ports": ""}
+    "portHopping": {"autoConfigureFirewall": false, "ports": ""}
   }
 }
 ```
 
 - 用户以自己的 UUID 作为 Hysteria2 密码
-- 端口跳跃由 `portHopping.enabled` 开关，必须写布尔值；面板不接受旧写法 `enable`，`ports` 非空也不会自动开启
+- 端口跳跃在 `portHopping.ports` 里填端口范围就开启，例如 `20000-30000`。写着 `"enabled": false` 时不开，26.4.0 及以前建的节点模板里带着这一项，删掉它再填；旧写法 `enable` 保存时会换成 `enabled`
 - 在 `finalmask.udp` 中加入 `{"type": "salamander", "settings": {"password": "混淆密码"}}` 即开启 salamander 混淆
 - `finalmask.quicParams` 中的 `brutalUp`、`brutalDown` 作为带宽写进订阅
 - 自定义配置缺少 `hysteria2` 对象时，该节点不出现在订阅中
@@ -378,7 +374,7 @@ TUIC 节点出现在 Clash、sing-box、Surge 订阅和[全部节点的链接](.
 ```
 
 - 用户以自己的 UUID 作为 AnyTLS 密码
-- 客户端需要 mihomo 1.19.3 或 sing-box 1.12 及以上版本，更旧的会整份订阅加载失败
+- 客户端需要 mihomo 1.19.3、sing-box 1.12、Surge iOS 5.21 或 Mac 6.8 及以上版本。面板按客户端报的版本，不把这种节点放进更旧客户端的订阅，其余节点照常。不报版本的旧 Clash 客户端（例如 OpenClash）仍会整份订阅加载失败，要更新
 - AnyTLS 节点出现在 Clash、sing-box、V2Ray、Surge、Surfboard 和 Quantumult X 订阅中；用 VLESS 的写法开启 REALITY 后，只出现在 sing-box 订阅中
 
 ### Mieru 节点配置
@@ -397,7 +393,7 @@ TUIC 节点出现在 Clash、sing-box、Surge 订阅和[全部节点的链接](.
 
 - 用户以自己的 UUID 作为用户名和密码
 - `transport` 可以是 `TCP` 或 `UDP`，后端是 soga 时只能用 `TCP`
-- 客户端需要 mihomo 1.19.0 及以上版本，更旧的会整份订阅加载失败
+- 客户端需要 mihomo 1.19.0 及以上版本。面板按客户端报的版本，不把这种节点放进更旧客户端的订阅，其余节点照常。不报版本的旧客户端仍会整份订阅加载失败，要更新
 - Mieru 节点只出现在 Clash 订阅中
 
 ## 节点监控
@@ -437,10 +433,27 @@ SSPanel-UIM 通过心跳机制检测节点状态：
 
 面板不包含节点后端。节点服务器上要运行一个支持 SSPanel-UIM WebAPI 的后端程序，WebAPI 即面板的 `/mod_mu` 接口：
 
-- **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。上游 v0.9.4 要求自定义配置里的 `allow_insecure`、`offset_port_node` 写成字符串，例如 `"allow_insecure": "1"`、`"offset_port_node": "8443"`，写成布尔值或数字会解析失败并继续使用旧配置，面板保存时不会提示。v0.9.4 和 HoshinoNeko 分支的 v0.9.8 都不读 `server_key`，接不了 Shadowsocks 2022 节点，启动时报 `bad key` 退出。
-- **soga**：闭源，对接类型可以选 `soga-v1` 或 `sspanel`。VLESS、Hysteria2、AnyTLS、Mieru 节点要选 `soga-v1`，TUIC 和每个用户一个端口的 Shadowsocks 不能选它。选 `sspanel` 对接 VMess 节点时，要在自定义配置里写 `"alter_id": "0"`，值必须是字符串。不写时 soga 按 2 处理，写成数字 `0` 也不认，用户都连不上。Shadowsocks 2022 节点可以用 soga 对接。
+- **XrayR**：面板类型选 `SSpanel`。XrayR 上游仓库已于 2026 年 7 月清空并标注「项目已废弃」，最后一个发行版是 2024 年 7 月的 v0.9.4，不支持 Hysteria2。Hysteria2 节点需要 HoshinoNeko/XrayR 分支的 v0.9.6 及以上版本。v0.9.4 和 HoshinoNeko 分支的 v0.9.8 都不读 `server_key`，接不了 Shadowsocks 2022 节点，启动时报 `bad key` 退出。
+- **soga**：闭源，对接类型可以选 `soga-v1` 或 `sspanel`。VLESS、Hysteria2、AnyTLS、Mieru 节点要选 `soga-v1`，TUIC 和每个用户一个端口的 Shadowsocks 不能选它。Shadowsocks 2022 节点可以用 soga 对接。
 
 V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Board、Xboard 或 PPanel 的接口，后端里的面板类型照它们自己的写法填，通讯密钥填 `muKey`，节点编号填面板上的节点 ID。它们的接口不支持 TUIC 和每个用户一个端口的 Shadowsocks。从 V2Board 或 Xboard 搬过来的站点，后端的配置不用改，见[从 V2Board、Xboard 迁移](../installation/migrate-from-v2board)。
+
+#### 按机器连的后端
+
+从 Xboard 搬过来的 Xboard-Node，配置里填的是 `machine_id` 和机器自己的令牌的，面板照旧认，由面板告诉它要跑哪些节点。每台机器在面板里叫 `xboard/machine-<机器编号>`，编号就是后端配置里的 `machine_id`。
+
+增减机器上的节点，在站点根目录运行，后端一分钟左右自己启动或停掉那个节点：
+
+```bash
+# 让 3 号机器也跑节点 12
+php xcat NodeCredential issue --node-id 12 --deployment xboard/machine-3 --same-key
+# 3 号机器不再跑节点 12
+php xcat NodeCredential revoke --deployment xboard/machine-3 --node-id 12
+# 看 3 号机器跑哪些节点
+php xcat NodeCredential list --deployment xboard/machine-3
+```
+
+机器上的节点全部拿掉以后，它的令牌就作废了，不能再加节点。新加的机器按节点连：后端填 `node_id`，令牌填 `muKey`。
 
 ### WebAPI 认证
 
@@ -455,8 +468,8 @@ V2bX、v2node、Xboard-Node 和 ppanel-node 也能对接，它们用的是 V2Boa
 
 ```php
 $_ENV['webAPIUrl'] = $_ENV['baseUrl'];
-// WebAPI 密钥，务必改成随机字符串
-$_ENV['muKey'] = 'ChangeToRandomString';
+// WebAPI 密钥，新装时已经换成随机字符串，节点后端的通讯密钥照它填
+$_ENV['muKey'] = '一段随机字符串';
 ```
 
 

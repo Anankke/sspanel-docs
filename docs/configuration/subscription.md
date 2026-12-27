@@ -61,7 +61,11 @@ JSON 格式的账户信息：用户名、邮箱、等级与到期时间、流量
 - VMess 节点只在自定义配置写了 `"security": "tls"` 时开启 TLS，见[节点配置](./nodes#vmess-节点配置)
 
 :::info sing-box 版本
-面板自带的 sing-box 配置模板需要 sing-box 1.14.0 及以上版本。模板怎么改、怎么随升级更新，见[订阅模板](#订阅模板)。
+面板按客户端报的 sing-box 版本给它认得的配置，1.11 及以上都能用，站长和用户都不用设置。1.11 的订阅里没有 AnyTLS 节点。1.10 及更旧的打不开，只取节点的 Hiddify 2.5.7 及更旧版本除外。
+
+没报版本的客户端（例如用 curl 下载）拿到的配置在 1.12、1.13、1.14 上都能用。自己下载给 1.15 及以上用的，在订阅地址后面加 `?flag=sing-box/1.15`。
+
+模板怎么改、怎么随升级更新，见[订阅模板](#订阅模板)。
 :::
 
 ### 4. V2Ray 格式
@@ -143,7 +147,7 @@ Hysteria2 节点的 URI 列表。
 
 **特性：**
 - 包含 Shadowsocks、Shadowsocks 2022、VMess、Trojan、Hysteria2、AnyTLS、TUIC、VLESS 节点，用 gRPC 的 VMess 和 Trojan 除外
-- VLESS、TUIC 节点和 HTTPUpgrade 要 Surge iOS 6.0、Mac 6.12 及以上，更早的版本看不到这些节点，其他节点照常能用
+- VLESS、TUIC 节点和 HTTPUpgrade 要 Surge iOS 6.0、Mac 6.12 及以上，AnyTLS 要 iOS 5.21、Mac 6.8 及以上，Hysteria2 要 iOS 5.11、Mac 5.7 及以上，更早的版本看不到这些节点，其他节点照常能用
 
 ### 12. Surfboard 格式
 
@@ -200,7 +204,7 @@ array_unshift($_ENV['Clash_Group_Config']['rules'], 'DOMAIN-SUFFIX,example.com,�
 
 Docker 站点的 `require` 写 `/app/config/appprofile.example.php`，首次启动生成的文件里已经写好。
 
-只改个别值时照上面写，其余部分会继续随升级更新。给 `$_ENV['SingBox_Config']` 这样的整块重新赋值后，这一块就固定下来，不再更新。后台「系统状态」的「订阅模板」一行列出哪些块和默认模板不同，点「查看差别」能看到具体内容。
+只改个别值时照上面写，其余部分会继续随升级更新。sing-box 模板按客户端版本给不同的写法，上面这样的改动会加在每一种上；各版本的 DNS 规则条数不同，不要按序号去改其中一条。给 `$_ENV['SingBox_Config']` 这样的整块重新赋值后，这一块就固定下来，不再更新；sing-box 那块从示例文件拷的时候，外面的 `SingBoxTemplate::forClient(…)` 一起留着，才会继续按客户端版本换写法，去掉它，所有版本的客户端拿到的都一样。后台「系统状态」的「订阅模板」一行列出哪些块和默认模板不同，点「查看差别」能看到具体内容。
 
 Clash 分组里可以决定节点放在哪：`{nodes}` 是全部节点，`{nodes:/香港|HK/i}` 只放名字合得上的，斜杠之间是正则表达式。一个都没合上时，分组里只有 `REJECT`；每个用户都是这样，就是正则写错了。
 
@@ -227,7 +231,9 @@ Surge 和 Surfboard 的模板是两个文本文件，默认的在 `resources/sub
 
 V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就能用。
 
-以前安装的裸机站点，`config/appprofile.php` 是示例文件的整份拷贝。升级时会去掉其中从没改过的块，改过的块原样保留，原文件存为 `config/appprofile.php.bak`。
+26.3 及以前的 `V2RayJson_Config` 有几处 V2Ray 5 不认的写法，改过这一块的站点不用重写，输出订阅时会自动纠正，自己加的内容不变。
+
+`appprofile.php` 是示例文件的整份拷贝，或者里面放了从示例文件拷来的块的，升级时会去掉其中从没改过的块，让它们跟着默认模板更新；改过的块原样保留，原文件存为同一目录下的 `appprofile.php.bak`。裸机和 Docker 站点都一样。
 
 ### 订阅令牌管理
 
@@ -244,7 +250,8 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
 
 - 令牌由系统自动生成
 - 用户可以随时重置订阅令牌
-- 重置后原令牌立即失效
+- 重置后原令牌立即失效，但已经导入客户端的节点还能用
+- 要连节点一起作废，用户在「资料修改 → 使用」点「作废旧订阅」（material 主题直接在「修改资料」页），订阅地址、连接密码和 UUID 一次换掉，页面给出新的订阅地址
 
 ### 节点筛选
 
@@ -282,6 +289,8 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
 
 - 每个 IP 默认每分钟 10 次
 - 每个订阅令牌默认每分钟 10 次
+
+超过次数时返回 429，正文写明「订阅更新得太频繁」和要等几秒，`Retry-After` 响应头里是同一个秒数，客户端继续用手里的旧配置。
 
 在后台「设置 → 站点 → 请求限制」里修改次数，或者关闭全部限制。
 
@@ -325,8 +334,7 @@ V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改名放进去就�
    - 检查 HTTPS 证书是否有效
 
 4. **速率限制**
-   - 可能触发了 IP 或令牌的速率限制
-   - 稍后再试
+   - 返回 429 就是超过了 IP 或令牌的次数，最多等一分钟就能再更新
 
 5. **格式不兼容**
    - 确认客户端支持的格式

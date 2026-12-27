@@ -48,4 +48,4 @@ SSPanel-UIM 是一个基于 PHP 的代理服务管理面板，具有以下特点
 - [Docker 部署](./installation/docker-install)：用官方镜像和 `docker compose` 部署在一台服务器上
 - [手动安装](./installation/manual-install)：覆盖 Ubuntu、Debian、CentOS、Arch Linux 等系统
 
-已经在用 V2Board 或 Xboard 的，见[从 V2Board、Xboard 迁移](./installation/migrate-from-v2board)。升级已有的站点，见[升级到 26.4.0](./troubleshooting/common-issues#升级到-2640)。
+已经在用 V2Board 或 Xboard 的，见[从 V2Board、Xboard 迁移](./installation/migrate-from-v2board)。升级已有的站点，见[更新代码后出现错误](./troubleshooting/common-issues#更新代码后出现错误)。

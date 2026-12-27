@@ -490,15 +490,27 @@ EOF
 | SQLite 3.35+ | `pdo_sqlite`、`sqlite3` | `sqlite` | 不填 |
 | SQL Server 2019+ | `pdo_sqlsrv` | `sqlsrv` | `1433` |
 
-- **SQLite** 只适合用户不多的单机站，所有写入排队进行。`db_database` 填数据库文件的绝对路径，放在网站目录外面。先建好空文件，网站用户和跑定时任务的用户都要能写这个文件和它所在的目录：
+- **SQLite** 只适合用户不多的单机站，所有写入排队进行。`db_database` 填数据库文件的绝对路径，放在网站目录外面，文件由 `php xcat Migration new` 建。先建好它所在的目录，网站用户和跑定时任务的用户都要能写：
 
   ```bash
-  mkdir -p /var/lib/sspanel && touch /var/lib/sspanel/sspanel.sqlite
-  chown -R www-data:www-data /var/lib/sspanel
+  mkdir -p /var/lib/sspanel
+  chown www-data:www-data /var/lib/sspanel
   ```
 
 - **PostgreSQL** 要装 `postgresql-client`，版本不能比服务器旧，`xcat Backup` 靠它备份。
-- **SQL Server** 不能用 `xcat Backup`，请用它自己的备份；升级时运行 `update.sh` 加上 `--no-backup`。
+- **SQL Server** 备份和恢复只要 `pdo_sqlsrv`，不用另装工具。`.config.php` 里的数据库用户要是这个库的 `db_owner`。装好以后打开快照隔离，在数据库里运行一次，`sspanel` 换成你的库名：
+
+  ```sql
+  ALTER DATABASE [sspanel] SET ALLOW_SNAPSHOT_ISOLATION ON
+  ```
+
+  打开以后，备份时网站照常使用。不打开也能备份，但是从开始到备份完成，网站的写入都要等，登录、下单会卡住，数据越多等得越久。
+
+  自己加的东西里有这几样时，`xcat Backup` 会报错并写出是哪一个：时态表、内存优化表、开了行级安全的表、停用的索引、列存储、XML 和空间索引、空间类型的列、加密的或本来就有错的触发器，以及用 `SCHEMABINDING` 绑定了表的视图和函数。删掉或改好再备份；要留着的，请用 SQL Server 自己的备份，升级时给 `update.sh` 加上 `--no-backup`。
+
+  自己建的视图、存储过程、函数、序列和同义词不在备份里，备份时会列出来。恢复到同一个库时它们还在，搬到别的库要自己重新建。
+
+  备份时不要改表结构。中途有人改了，`xcat Backup` 会报错，不留下备份，等改完再备份一次。
 - 面板不会把已有的站从一种数据库搬到另一种，装之前先想好用哪种。
 
 ## 步骤 4：安装 Redis
@@ -732,7 +744,7 @@ chmod 664 /var/www/sspanel/config/.config.php
 - **775/664**：组用户也可写，适用于需要 Web 服务器写入的目录/文件
 - **777**：storage 目录需要此权限，因为 PHP 进程和定时任务可能以不同用户运行
 - **storage/**：存储缓存、编译模板、GeoIP 数据库等运行时文件
-- **public/clients/**：存储客户端下载文件
+- **public/clients/**：存储客户端下载文件。运行过一次 `php xcat ClientDownload` 以后，缺了的文件由定时任务补上；用 R2 提供下载的站点不用运行，打开开关后定时任务自动传上去
 - **config/**：仅在初次安装时需要写权限，之后可改为只读
 :::
 
@@ -742,9 +754,7 @@ chmod 664 /var/www/sspanel/config/.config.php
 编辑配置文件 `/var/www/sspanel/config/.config.php`：
 
 ```php
-$_ENV['key'] = '随机字符串';                       // Cookie 加密密钥，务必修改
 $_ENV['baseUrl'] = 'https://your-domain.com';     // 修改为你的域名，必须以 https:// 开头，结尾不带 /
-$_ENV['muKey'] = '另一个随机字符串';                 // 节点后端通信密钥，务必修改
 
 // 数据库配置
 $_ENV['db_host'] = '127.0.0.1';
@@ -752,6 +762,8 @@ $_ENV['db_database'] = 'sspanel';
 $_ENV['db_username'] = 'sspanel';
 $_ENV['db_password'] = '上面生成的数据库密码';
 ```
+
+`key`（Cookie 加密密钥）和 `muKey`（节点后端通信密钥）留着 `ChangeMe` 不用改，步骤 9 的 `php xcat Migration new` 会把它们换成随机字符串。对接节点时要填的 `muKey`，从这个文件里抄。
 
 ## 步骤 8：配置 Nginx
 
@@ -965,7 +977,7 @@ php xcat Tool createAdmin
 ```
 
 :::tip 数据库初始化说明
-- `Migration new`：仅用于全新安装，要求数据库为空，一次装到最新版本
+- `Migration new`：仅用于全新安装，要求数据库为空，一次装到最新版本。`.config.php` 里的 `key`、`muKey` 还是 `ChangeMe` 的，先换成随机字符串；写不了这个文件时会停下来说明，数据库不动，给跑命令的用户写权限，或者自己填好这两项，再跑一次
 - `Migration latest`：将数据库更新到最新版本
 - `importSetting`：从 config/settings.json 导入所有配置项
 - `createAdmin`：交互式创建管理员账户，需要输入邮箱和密码
@@ -989,9 +1001,11 @@ SSPanel-UIM 依赖定时任务执行以下功能：
 # 编辑 crontab
 crontab -e
 
-# 添加以下行（每5分钟执行一次）
+# 添加以下行（每5分钟执行一次，上一轮没跑完时自动跳过）
 */5 * * * * /usr/bin/php /var/www/sspanel/xcat Cron >> /var/log/sspanel-cron.log 2>&1
 ```
+
+用 systemd 定时器代替 crontab 的，在服务单元的 `[Service]` 里写 `KillMode=process`，不然客户端下载和 GeoIP 更新会在这一轮结束时被一起停掉。
 
 ### 验证定时任务
 

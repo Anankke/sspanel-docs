@@ -34,7 +34,7 @@ cp config/.config.example.php config/.config.php
 // 站点地址（必须以 https:// 开头，不要以 / 结尾）
 $_ENV['baseUrl'] = 'https://sspanel.example.com';
 
-// Cookie 加密密钥（建议修改为随机字符串）
+// Cookie 加密密钥，新装时由 php xcat Migration new 换成随机字符串
 $_ENV['key'] = 'ChangeMe';
 
 // 密码加密方式（推荐使用 bcrypt）
@@ -149,17 +149,17 @@ GeoIP2 用于识别用户的地理位置信息，需要 MaxMind 账户 ID 和 Li
 在后台「设置 → 站点」填写 MaxMind 账号 ID、许可证密钥和 IP 归属地的语言。账号 ID 登录 MaxMind 后在账户页面查看，语言可填 `zh-CN`、`en`、`ja` 等。
 
 :::info 说明
-- 免费的 GeoLite2 数据库每周更新一次
-- 代码仓库自带一份数据库，存储在 `storage/GeoLite2-City/GeoLite2-City.mmdb` 和 `storage/GeoLite2-Country/GeoLite2-Country.mmdb`
+- MaxMind 每周更新两次免费的 GeoLite2 数据库。账号 ID 和许可证密钥都填好以后，定时任务几分钟内就下载第一次，之后每六小时查一次，有新的才下载，不用自己运行命令
+- 下载的数据库在 `storage/geoip/`（Docker 站点是 `/data/sspanel/geoip/`）。还没有下载过时，用代码自带的那份
+- 下载失败时继续用旧的，原因写在后台「系统状态」的「GeoIP 数据库」一行
 - 没有填许可证密钥时，面板不查询 IP 位置，各页面也不显示「IP 归属地」一栏
 :::
 
-:::tip 更新数据库
-使用以下命令手动更新 GeoIP 数据库：
+:::tip 马上更新
+不想等定时任务时，可以自己运行：
 ```bash
 php xcat Tool updateGeoIP2
 ```
-面板的 Cron 任务不会更新 GeoIP 数据库，建议另加一条每周运行的定时任务执行上面的命令。
 :::
 
 ## 安全配置
