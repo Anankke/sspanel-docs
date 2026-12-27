@@ -28,3 +28,33 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy build --project-name=sspanel-docs --branch=master
+      - name: Update search index
+        timeout-minutes: 15
+        env:
+          ALGOLIA_CRAWLER_USER_ID: ${{ secrets.ALGOLIA_CRAWLER_USER_ID }}
+          ALGOLIA_CRAWLER_API_KEY: ${{ secrets.ALGOLIA_CRAWLER_API_KEY }}
+        run: |
+          set -euo pipefail
+          crawler=https://crawler.algolia.com/api/1/crawlers/8315197c-1126-4245-9571-2f6075155ffd
+          call() { curl -fsS --max-time 30 -u "$ALGOLIA_CRAWLER_USER_ID:$ALGOLIA_CRAWLER_API_KEY" "$@"; }
+          before=$(call "$crawler" | jq -r .lastReindexStartedAt)
+          call -o /dev/null -X POST "$crawler/reindex"
+          for _ in $(seq 60); do
+            sleep 10
+            state=$(call --retry 3 "$crawler")
+            if jq -e .blocked <<<"$state" >/dev/null; then
+              echo "::error::Algolia crawler blocked: $(jq -r .blockingError <<<"$state" | tr '\n' ' ')"
+              exit 1
+            fi
+            if jq -e --arg before "$before" '.lastReindexStartedAt != $before and .reindexing == false' <<<"$state" >/dev/null; then
+              failed=$(call --retry 3 "$crawler/stats/urls" | jq '[.data[] | select(.status == "FAILED") | .count] | add // 0')
+              if [ "$failed" -gt 0 ]; then
+                echo "::error::Algolia crawler failed on $failed URLs"
+                exit 1
+              fi
+              echo "Search index updated"
+              exit 0
+            fi
+          done
+          echo "::error::Algolia crawl did not finish in 10 minutes"
+          exit 1
