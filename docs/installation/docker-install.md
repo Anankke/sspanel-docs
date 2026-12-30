@@ -39,7 +39,7 @@ docker compose exec web php xcat Tool createAdmin admin@example.com 'your-passwo
 
 ## 升级
 
-在放 `compose.yaml` 的目录里运行，`<新版本号>` 换成要升到的版本，例如 `26.6.0`。`.env` 里没写 `SSPANEL_VERSION` 或写着 `latest` 的升到最新版：
+在放 `compose.yaml` 的目录里运行，`<新版本号>` 换成要升到的版本。`.env` 里没写 `SSPANEL_VERSION` 或写着 `latest` 的升到最新版：
 
 ```bash
 sed -i '/^[^#]*SSPANEL_VERSION *=[^#a-z]*[0-9<]/s/=.*/=<新版本号>/' .env && docker compose pull && docker compose up -d

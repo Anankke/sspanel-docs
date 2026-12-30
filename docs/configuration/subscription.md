@@ -48,25 +48,23 @@ Docker 站点是 `/data/sspanel/appprofile.php`，`require` 写 `/app/config/app
 - sing-box 各版本的 DNS 规则条数不同，不要按序号改其中一条
 - 整块重写 sing-box 时，示例文件里外面的 `SingBoxTemplate::forClient(…)` 要一起留着，不然所有版本的客户端拿到的都一样
 
-Clash 分组里，`{nodes}` 是全部节点，`{nodes:/香港|HK/i}` 只放名字合得上这个正则的，一个都没合上时分组里只有 `REJECT`：
+Clash、sing-box、Surge、Surfboard 的分组里，`{nodes}` 是全部节点，`{nodes:/香港|HK/i}` 只放名字合得上这个正则的，`{nodes:<=3x}` 只放最高倍率不超过 3 的。组里一个成员都没有时，这一组不通。例如让「♻️ 自动选择」只挑 3 倍以内的：
 
 ```php
-$_ENV['Clash_Group_Config']['proxy-groups'][] = [
-    'name' => '香港',
-    'type' => 'url-test',
-    'url' => 'http://cp.cloudflare.com/generate_204',
-    'interval' => 300,
-    'proxies' => ['{nodes:/香港|HK/i}'],
-];
+$_ENV['Clash_Group_Config']['proxy-groups'][1]['proxies'] = ['{nodes:<=3x}'];
 ```
 
 Surge 和 Surfboard 的，把 `resources/subscribe/` 里的 `surge.conf`、`surfboard.conf` 复制到 `config/`（Docker 站点是 `/data/sspanel/`）再改。V2Board 的 `custom.surge.conf` 和 `custom.surfboard.conf` 改成这两个名字放进去就能用。
+
+## 链接里挑节点
+
+订阅地址后面加 `?only=HK-JP-3x`（已经有 `?` 的加 `&only=HK-JP-3x`），就只给香港或日本、最高 3 倍的节点，`ZZ` 是认不出地区的。没有符合的返回 404，客户端留着原来的节点。看得到超过 20 个节点的用户，可以在用户中心「订阅里放哪些节点」里选。
 
 ## 智能选路
 
 默认模板的「♻️ 自动选择」是智能选路（`smart`），不支持的客户端拿到的是 `url-test`。换过模板的站要用，把自己模板里那一组的 `url-test` 改成 `smart`。
 
-不想用的，Surge 照上一节复制出 `surge.conf`，把那一组的 `smart` 改成 `url-test`；Clash 在 `appprofile.php` 末尾加上：
+不想用的，Surge 照[订阅模板](#订阅模板)复制出 `surge.conf`，把那一组的 `smart` 改成 `url-test`；Clash 在 `appprofile.php` 末尾加上：
 
 ```php
 $_ENV['Clash_Group_Config']['proxy-groups'] = array_map(

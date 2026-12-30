@@ -21,7 +21,7 @@ description: SSPanel-UIM 常见问题解决方案
 
 不要只执行 `git pull`，照[下面](#升级到-2640)用 `update.sh` 升级。
 
-### 从 26.1 到 26.5.0 的版本升级 {#升级到-2640}
+### 从 26.1 到 26.6.0 的版本升级 {#升级到-2640}
 
 Docker 站点照 [Docker 部署](../installation/docker-install.md#升级)升级，再看[升级之后](#升级之后)。
 
@@ -30,10 +30,10 @@ Docker 站点照 [Docker 部署](../installation/docker-install.md#升级)升级
 升级会丢掉对仓库里已有文件的修改，包括 `public/favicon.ico` 和 `config/client_display.json`，改过的先存一份。然后在站点目录运行：
 
 ```bash
-git fetch --tags origin && git checkout 26.6.0 -- update.sh && ./update.sh
+git fetch --tags origin && git checkout 26.7.0 -- update.sh && ./update.sh
 ```
 
-26.6.0 以后是 `./update.sh`，升级到指定的版本是 `./update.sh release 版本号`。
+已经是 26.6.0 的直接运行 `./update.sh`，升级到指定的版本是 `./update.sh release 版本号`。
 
 - 没升成会自己退回，修好提示的问题，再运行同一条命令
 - 断线、断电，网站停在 503 的，再运行同一条命令：它接着升级，或者退回升级之前，退回了就再升级一次
@@ -56,13 +56,15 @@ git fetch --tags origin && git checkout 26.6.0 -- update.sh && ./update.sh
 - **换过 `public/favicon.ico` 的**：照 [LOGO 和浏览器标签图标](../configuration/basic.md#logo-和浏览器标签图标)放到 `public/local/` 再填地址。给 `.ico` 单写过 Nginx `location` 的，要让它找不到文件时转给 `/index.php`
 - **改过 `config/client_display.json` 的**：把改动再加上去
 - **往「♻️ 自动选择」里加过 `DIRECT` 或别的组的**：FlClash、Stash 新版拿到的这一组里只有节点，要留着就把这一组写回 `url-test`，见[智能选路](../configuration/subscription.md#智能选路)
+- **自己写过支付网关的**：`postPayment()` 要带上网关报的金额，`$this->postPayment($单号, (string) $金额)`，不是人民币的第三个参数写币种
 - **有带插件的多端口 Shadowsocks 节点的**：V2Ray JSON 和 `/ss` 订阅里不再有它们，让用这两种的用户换成通用订阅
 - **在 `local/views/` 里放了整页 `user/invite.tpl` 或 `user/index.tpl` 的**：照新版的重抄一遍。material 主题只改「邀请规则」的，改成只放 `user/invite_rules.tpl`
 - **启用了 PayPal 的**：从 26.4.0 起不可用，在「设置 → 财务」关掉
 - **自己写的代码**：
   - `User::removeInvite()` 和 `/user/invite/reset` 没有了，删一条邀请链接用 `DELETE /user/invite/code/{编号}`
   - `Client::readsInClash()` 改用 `Client::reads('clash', $proxy)`
-  - `Clash::proxies()` 里现在有带 `reality-opts` 的 AnyTLS 节点，客户端不支持的要自己去掉
+  - `Clash::proxies()` 里现在有带 `reality-opts` 的 AnyTLS 节点，客户端不支持的要自己去掉；序号可能不连续，输出前先 `array_values()`
+  - `Base::placeNodes()` 改成 `$this->placeNodes($user, $members, $names)`，`$names` 留着 `Clash::proxies()` 的序号
   - 自己加的叫 `loon` 的订阅格式要换个名字，不然会被自带的盖住
   - `league/html-to-markdown` 要自己装
   - `IM\Telegram::sendHtml()` 写成 `sendHtml(string $to, string $html)`，两个参数都必填
