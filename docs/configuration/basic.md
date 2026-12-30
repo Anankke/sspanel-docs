@@ -8,7 +8,7 @@ tags: [configuration, basic]
 
 # 基础配置
 
-数据库、Redis、密钥和地址写在 `config/.config.php`，怎么填见 `config/.config.example.php` 里的注释，其余在后台「设置」里改。按[系统优化](../optimization/system-optimization)设置了 `opcache.validate_timestamps=0` 的，改完这个文件要重启 PHP-FPM。
+数据库、Redis、密钥和地址写在 `config/.config.php`，怎么填见 `config/.config.example.php` 里的注释，其余在后台「设置」里改。按[系统优化](../optimization/system-optimization.md)设置了 `opcache.validate_timestamps=0` 的，改完这个文件要重启 PHP-FPM。
 
 ## 邀请链接的地址
 

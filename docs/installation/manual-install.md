@@ -261,4 +261,4 @@ grep -rq 'include /etc/nginx/sspanel-push.conf' /etc/nginx/ || sed -i '\|^ *root
 nginx -t && systemctl reload nginx
 ```
 
-已经在运行的节点最多等 5 分钟自己连上，[按机器连的](../configuration/nodes#按机器连的后端)要重启一次节点程序。
+已经在运行的节点最多等 5 分钟自己连上，[按机器连的](../configuration/nodes.md#按机器连的后端)要重启一次节点程序。

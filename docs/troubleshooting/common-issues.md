@@ -13,7 +13,7 @@ description: SSPanel-UIM 常见问题解决方案
 - `Your requirements could not be resolved to an installable set of packages.`：PHP 要 8.4 以上。换过 PHP 版本的，先 `rm composer.lock`，再运行 `composer install --no-dev --optimize-autoloader`
 - `Failed opening required '/var/www/sspanel/vendor/autoload.php'`：依赖没装好，运行 `rm -rf vendor && composer clear-cache && composer install --no-dev --optimize-autoloader`
 - `SQLSTATE[HY000] [2002] No such file or directory`：`config/.config.php` 里的 `$_ENV['db_host']` 写 `127.0.0.1`，不写 `localhost`
-- `Failed to open stream: Permission denied`：重新[设置目录权限](../installation/manual-install#设置目录权限)
+- `Failed to open stream: Permission denied`：重新[设置目录权限](../installation/manual-install.md#设置目录权限)
 
 ## 更新维护问题
 
@@ -23,7 +23,7 @@ description: SSPanel-UIM 常见问题解决方案
 
 ### 从 26.1 到 26.5.0 的版本升级 {#升级到-2640}
 
-Docker 站点照 [Docker 部署](../installation/docker-install#升级)升级，再看[升级之后](#升级之后)。
+Docker 站点照 [Docker 部署](../installation/docker-install.md#升级)升级，再看[升级之后](#升级之后)。
 
 比 26.1.0 更早的先升级到 26.1.0。PHP 低于 8.4 的，到了 26.1.0 再把 PHP CLI 和 PHP-FPM 都换成 8.4 或更高版本，装上和原来一样的扩展。
 
@@ -53,9 +53,9 @@ git fetch --tags origin && git checkout 26.6.0 -- update.sh && ./update.sh
 
 用不到的跳过。从哪个版本升上来都要看：
 
-- **换过 `public/favicon.ico` 的**：照 [LOGO 和浏览器标签图标](../configuration/basic#logo-和浏览器标签图标)放到 `public/local/` 再填地址。给 `.ico` 单写过 Nginx `location` 的，要让它找不到文件时转给 `/index.php`
+- **换过 `public/favicon.ico` 的**：照 [LOGO 和浏览器标签图标](../configuration/basic.md#logo-和浏览器标签图标)放到 `public/local/` 再填地址。给 `.ico` 单写过 Nginx `location` 的，要让它找不到文件时转给 `/index.php`
 - **改过 `config/client_display.json` 的**：把改动再加上去
-- **往「♻️ 自动选择」里加过 `DIRECT` 或别的组的**：FlClash、Stash 新版拿到的这一组里只有节点，要留着就把这一组写回 `url-test`，见[智能选路](../configuration/subscription#智能选路)
+- **往「♻️ 自动选择」里加过 `DIRECT` 或别的组的**：FlClash、Stash 新版拿到的这一组里只有节点，要留着就把这一组写回 `url-test`，见[智能选路](../configuration/subscription.md#智能选路)
 - **有带插件的多端口 Shadowsocks 节点的**：V2Ray JSON 和 `/ss` 订阅里不再有它们，让用这两种的用户换成通用订阅
 - **在 `local/views/` 里放了整页 `user/invite.tpl` 或 `user/index.tpl` 的**：照新版的重抄一遍。material 主题只改「邀请规则」的，改成只放 `user/invite_rules.tpl`
 - **启用了 PayPal 的**：从 26.4.0 起不可用，在「设置 → 财务」关掉
@@ -71,7 +71,7 @@ git fetch --tags origin && git checkout 26.6.0 -- update.sh && ./update.sh
 从 26.4.0 及以前升上来的还要看：
 
 - **用 CDN 的**：缓存键里要保留查询字符串
-- **在 `appprofile.php` 里给 `SingBox_Config` 整个重新赋过值的**：要让 sing-box 1.11 到 1.13 也能用，改成只写改动的几项，见[订阅模板](../configuration/subscription#订阅模板)
+- **在 `appprofile.php` 里给 `SingBox_Config` 整个重新赋过值的**：要让 sing-box 1.11 到 1.13 也能用，改成只写改动的几项，见[订阅模板](../configuration/subscription.md#订阅模板)
 - **给 `V2RayJson_Config` 整个重新赋过值的**：把订阅存成文件，用 `v2ray test -c 文件 -format jsonv5` 检查自己加的内容
 - **自己写的代码**：`user.theme` 为空表示跟随站点
 
@@ -123,7 +123,7 @@ KILL 14;
 
 ### GeoIP2
 
-没有「IP 归属地」一栏的，是没填 MaxMind 许可证密钥，见 [GeoIP2 配置](../configuration/basic#geoip2-配置)。显示 `GeoIP2 service not configured` 的，是数据库文件损坏，运行 `php xcat Tool updateGeoIP2`。
+没有「IP 归属地」一栏的，是没填 MaxMind 许可证密钥，见 [GeoIP2 配置](../configuration/basic.md#geoip2-配置)。显示 `GeoIP2 service not configured` 的，是数据库文件损坏，运行 `php xcat Tool updateGeoIP2`。
 
 ## 节点问题
 

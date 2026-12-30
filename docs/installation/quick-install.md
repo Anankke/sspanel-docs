@@ -7,4 +7,4 @@ keywords: [SSPanel, 一键安装, 安装]
 
 # 一键安装
 
-没有一键安装脚本，用 [Docker 部署](./docker-install)或[手动安装](./manual-install)。
+没有一键安装脚本，用 [Docker 部署](./docker-install.md)或[手动安装](./manual-install.md)。

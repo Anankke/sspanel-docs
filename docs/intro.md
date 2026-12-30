@@ -8,7 +8,7 @@ tags: [installation, deployment, proxy, panel]
 
 # SSPanel-UIM 安装指南
 
-- [Docker 部署](./installation/docker-install)
-- [手动安装](./installation/manual-install)
-- [从 V2Board、Xboard 迁移](./installation/migrate-from-v2board)
-- [升级](./troubleshooting/common-issues#升级到-2640)
+- [Docker 部署](./installation/docker-install.md)
+- [手动安装](./installation/manual-install.md)
+- [从 V2Board、Xboard 迁移](./installation/migrate-from-v2board.md)
+- [升级](./troubleshooting/common-issues.md#升级到-2640)

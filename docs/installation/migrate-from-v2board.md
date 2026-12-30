@@ -15,7 +15,7 @@ keywords: [SSPanel, V2Board, Xboard, wyx2685, 迁移, 导入]
 
 ### 装好新站
 
-按[手动安装](./manual-install)或 [Docker 部署](./docker-install)装一个新站，不要创建管理员、节点和商品：导入只往空库里写，旧站的管理员会带过来，密码不变。
+按[手动安装](./manual-install.md)或 [Docker 部署](./docker-install.md)装一个新站，不要创建管理员、节点和商品：导入只往空库里写，旧站的管理员会带过来，密码不变。
 
 旧站用 SQLite 或 PostgreSQL 的，新站的 PHP 要有对应的扩展，例如 Debian 上的 `php8.4-sqlite3`、`php8.4-pgsql`，Docker 镜像自带。
 
@@ -94,7 +94,7 @@ php xcat V2board compare /root/old http://旧站地址 http://新站地址
    SERVER_NAME=新站的域名, 旧站的域名, 旧站的订阅域名, http://旧站的域名
    ```
 
-6. **开定时任务**：照[手动安装](./manual-install#添加定时任务)加上，Docker 站点上一步已经开了。
+6. **开定时任务**：照[手动安装](./manual-install.md#添加定时任务)加上，Docker 站点上一步已经开了。
 
 几分钟内，用户中心的「节点」页里每个节点都应该变成在线。
 
@@ -124,8 +124,8 @@ php xcat V2board compare /root/old http://旧站地址 http://新站地址
 
 - **返利**：旧站关了自动确认的，等你确认的那几笔不带，搬之前先在旧站确认或者驳回。
 - **一次性或限时的订阅地址**（V2Board 的 `show_subscribe_method`）：搬过来以后失效，用户要到新站重新复制。
-- **Xboard 按机器连面板的后端**：照旧连得上，以后改哪些节点归哪台机器要用[命令](../configuration/nodes#按机器连的后端)。
-- **Xboard 上停用的节点**：按机器连的，以后要恢复，除了改状态，还要用[命令](../configuration/nodes#按机器连的后端)把它加回那台机器。按节点连的，带过来还能用，导入时会列出来，不要的自己停用。
+- **Xboard 按机器连面板的后端**：照旧连得上，以后改哪些节点归哪台机器要用[命令](../configuration/nodes.md#按机器连的后端)。
+- **Xboard 上停用的节点**：按机器连的，以后要恢复，除了改状态，还要用[命令](../configuration/nodes.md#按机器连的后端)把它加回那台机器。按节点连的，带过来还能用，导入时会列出来，不要的自己停用。
 - **Xboard 按时段变的节点倍率**：时段是上海时间，新站的 `timeZone` 和它不同时不带，一直用平时的倍率。
 - **知识库里的按钮**：`copy()` 和 `jump()` 照旧能用，用 `onclick` 调别的函数的要自己改。
 
@@ -133,7 +133,7 @@ php xcat V2board compare /root/old http://旧站地址 http://新站地址
 
 - **新站的库里已经有数据**：换一个空库，或者自己清空重建，再运行一次。
 - **导入到一半断掉，网站打不开了**：再运行一次同样的命令。它给出一条 `php xcat Restore` 的，照着运行完再重新导。
-- **等不到表的锁**：断开占着新站的表的连接，再运行一次，见[等不到表的锁](../troubleshooting/common-issues#等不到表的锁)。
+- **等不到表的锁**：断开占着新站的表的连接，再运行一次，见[等不到表的锁](../troubleshooting/common-issues.md#等不到表的锁)。
 - **有订单付了款，套餐却已经删了**：在旧站把钱退给用户，再取消订单。
 - **权限组能用的节点有重叠，又不是一组包含另一组**：在旧站把列出来的节点的权限组改成一层包一层，再导。
 - **连不上旧站的库**：核对 `.env` 里的地址、账号和密码，以及旧站数据库是否允许新站的 IP。提示 `unable to open database file` 的，是运行命令的用户不能写库文件所在的目录。

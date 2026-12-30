@@ -23,7 +23,7 @@ tags: [configuration, email, smtp, mail-service]
 
 原因在「系统状态」的「发信」和「日志 → 系统日志」。
 
-通知和公告由[定时任务](../installation/manual-install#添加定时任务)发，满 24 小时没发出去的丢弃，不补发。改好设置并保存，还没丢弃的下一轮就重试。
+通知和公告由[定时任务](../installation/manual-install.md#添加定时任务)发，满 24 小时没发出去的丢弃，不补发。改好设置并保存，还没丢弃的下一轮就重试。
 
 ## 给用户开工单
 

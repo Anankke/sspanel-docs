@@ -45,9 +45,9 @@ docker compose exec web php xcat Tool createAdmin admin@example.com 'your-passwo
 sed -i '/^[^#]*SSPANEL_VERSION *=[^#a-z]*[0-9<]/s/=.*/=<新版本号>/' .env && docker compose pull && docker compose up -d
 ```
 
-报错时站点无法访问，用 `docker compose logs init` 看原因，修好后再运行一次 `docker compose up -d`，或者[退回旧版本](#退回旧版本)。升级时断电或被强行结束的，也是再运行一次 `docker compose up -d`。写着「等不到表 … 的锁」的，见[等不到表的锁](../troubleshooting/common-issues#等不到表的锁)。
+报错时站点无法访问，用 `docker compose logs init` 看原因，修好后再运行一次 `docker compose up -d`，或者[退回旧版本](#退回旧版本)。升级时断电或被强行结束的，也是再运行一次 `docker compose up -d`。写着「等不到表 … 的锁」的，见[等不到表的锁](../troubleshooting/common-issues.md#等不到表的锁)。
 
-升级以后要动手的事，见[升级之后](../troubleshooting/common-issues#升级之后)。
+升级以后要动手的事，见[升级之后](../troubleshooting/common-issues.md#升级之后)。
 
 ### 想要几秒内生效才换：加上节点推送
 
@@ -57,7 +57,7 @@ sed -i '/^[^#]*SSPANEL_VERSION *=[^#a-z]*[0-9<]/s/=.*/=<新版本号>/' .env && 
 cp compose.yaml compose.yaml.bak && curl -fsSLO https://raw.githubusercontent.com/Anankke/SSPanel-UIM/master/docker/compose.yaml
 ```
 
-[按机器连的](../configuration/nodes#按机器连的后端)后端要重启一次节点程序。
+[按机器连的](../configuration/nodes.md#按机器连的后端)后端要重启一次节点程序。
 
 ## 备份与恢复
 
@@ -176,7 +176,7 @@ docker build --pull --build-arg SSPANEL_VERSION=27.0.0 -t sspanel-uim-sqlsrv:27.
 
 升级时不用上面[升级](#升级)那一条：`.env` 里写了 `SSPANEL_VERSION` 的先改成新版本号，重新构建后再运行 `docker compose up -d`。退回旧版本之前，先构建升级前的那个版本。
 
-自己在库里加过东西的，有几样备份不了，见[用别的数据库](./manual-install#用别的数据库)。升级时 `init` 因此停下的，先用 SQL Server 自己的备份，再运行它打印的命令跳过这一次备份，然后重新运行 `docker compose up -d`。
+自己在库里加过东西的，有几样备份不了，见[用别的数据库](./manual-install.md#用别的数据库)。升级时 `init` 因此停下的，先用 SQL Server 自己的备份，再运行它打印的命令跳过这一次备份，然后重新运行 `docker compose up -d`。
 
 ## 其他设置
 
