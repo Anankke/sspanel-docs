@@ -28,6 +28,10 @@ location ~ ^/invite/([\w-]+)$ {
 
 Docker 站点写在 `/data/sspanel/.config.php` 末尾，改完执行 `docker compose restart web cron`。
 
+## 换域名
+
+改完 `$_ENV['baseUrl']`，运行 `php xcat Tool forgetPasskeys 旧域名`，不然只在旧域名上加过通行密钥的用户登录不进来。Docker 站点改 `.env` 里的 `SSPANEL_BASE_URL`，运行 `docker compose up -d`，再运行 `docker compose exec web php xcat Tool forgetPasskeys 旧域名`。
+
 ## LOGO 和浏览器标签图标
 
 在后台「设置 → 站点」填图片的完整地址。图片放在自己站上的，把文件放进站点目录的 `public/local/`（没有就新建），填 `/local/logo.png`。
